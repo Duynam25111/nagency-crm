@@ -2811,6 +2811,7 @@
             const approvedCount = visible.filter((c) => c.approvalStatus && c.approvalStatus.startsWith("approved_")).length;
             const priorityCount = visible.filter((c) => c.approvalStatus === "following").length;
             const overdueCustomerCount = overdueTaskCustomerIds.size;
+            const isCompact = _customerViewMode === "compact";
 
             container.innerHTML = `
                 ${renderHolidayHeroBannerHtml()}
