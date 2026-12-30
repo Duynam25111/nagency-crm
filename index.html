@@ -7,7 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
         :root {
             --bg-app: #f6f4ef;
@@ -22,6 +22,7 @@
             --accent: #c95b28;
             --accent-hover: #ab4a1d;
             --font-crm: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-display: "Fraunces", "Inter", Georgia, serif;
             --bg-image: none;
         }
 
@@ -184,10 +185,46 @@
         }
 
         .holiday-hero-banner {
-            background: linear-gradient(120deg, #fffdf5 0%, #f4faf5 55%, #eef7f2 100%);
-            border: 1px solid #dfd6be;
+            background: linear-gradient(105deg, #163b2d 0%, #1f543e 46%, #2f6c4f 78%, #143829 100%);
+            border: 1px solid #d4b46a;
             border-radius: 18px;
-            box-shadow: 0 4px 16px rgba(20, 56, 41, 0.06);
+            box-shadow: 0 6px 20px rgba(20, 56, 41, 0.14);
+            color: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .holiday-top-garland {
+            height: 34px;
+            width: 100%;
+            background:
+                radial-gradient(circle at 14px 18px, #dc2626 5px, transparent 6px),
+                radial-gradient(circle at 38px 12px, #f59e0b 4.5px, transparent 5.5px),
+                radial-gradient(circle at 62px 20px, #fbbf24 4px, transparent 5px),
+                radial-gradient(circle at 86px 14px, #ef4444 4.5px, transparent 5.5px),
+                repeating-linear-gradient(
+                    90deg,
+                    #14532d 0px,
+                    #14532d 22px,
+                    #166534 22px,
+                    #166534 44px
+                );
+            border-bottom: 2px solid #991b1b;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+            position: sticky;
+            top: 0;
+            z-index: 45;
+        }
+
+        .font-display-serif {
+            font-family: var(--font-display);
+        }
+
+        .crm-table-shell {
+            background: #ffffff;
+            border: 1px solid #dfe5e0;
+            border-radius: 16px;
+            overflow-x: auto;
         }
 
         .holiday-pill-btn {
@@ -397,7 +434,9 @@
     </div>
 
     <!-- Không gian làm việc CRM chính -->
-    <div id="crmWorkspaceShell" class="hidden min-h-screen flex">
+    <div id="crmWorkspaceShell" class="hidden min-h-screen flex flex-col">
+        <div id="holidayTopGarland" class="holiday-top-garland" aria-hidden="true"></div>
+        <div class="flex-1 flex min-w-0">
         <aside id="mainSidebar" class="sidebar flex flex-col justify-between p-3 sm:p-4 shrink-0">
             <div class="space-y-5">
                 <div class="flex items-center justify-between gap-2">
@@ -469,7 +508,6 @@
                     <h2 id="headerPageTitle" class="text-lg sm:text-xl font-extrabold text-[#143829] truncate">Danh sách khách hàng</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 relative">
-                    <span id="headerSyncStatusBadge" class="badge bg-[#f0fdf4] text-[#166534] border border-[#bbf7d0]">🔄 Đã đồng bộ</span>
                     <div class="relative">
                         <button type="button" id="headerBellBtn" onclick="toggleNotificationsPopover()" class="btn btn-sm relative cursor-pointer" aria-label="Thông báo">
                             <span>🔔</span>
@@ -486,14 +524,8 @@
                             <div id="headerNotificationsList" class="max-h-72 overflow-y-auto space-y-2"></div>
                         </div>
                     </div>
-                    <button type="button" onclick="openIllustrationBoard()" class="btn btn-sm">
-                        <span>📊 Bảng minh họa</span>
-                    </button>
                     <button type="button" onclick="openChangePasswordModal()" class="btn btn-sm bg-[#fff7ed] border-[#fed7aa] text-[#9a3412] hover:bg-[#ffedd5]">
                         <span>🔑 Đổi mật khẩu</span>
-                    </button>
-                    <button type="button" onclick="logoutToGate()" class="btn btn-sm">
-                        <span>Đăng xuất</span>
                     </button>
                 </div>
             </header>
@@ -570,6 +602,7 @@
                     <span id="crmChatUnreadBadge" class="hidden rounded-full bg-[#c95b28] text-white px-1.5 py-0.5 text-[10px] font-extrabold">0</span>
                 </button>
             </div>
+        </div>
         </div>
     </div>
 
@@ -757,6 +790,7 @@
         const ILLUSTRATION_BOARD_URL = "https://summary.5waysinsurance.com/";
         const ADMIN_EMAIL = "stevennguyen.nagency@gmail.com";
         const ADMIN_DEFAULT_PASS = "nagency2025";
+        const GMAIL_OAUTH_STORAGE_KEY = "nagency_crm_gmail_oauth_v1";
         const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
         const SYNC_INTERVAL_MS = 150;
 
@@ -1172,7 +1206,8 @@
                     fontFamily: '"Inter", system-ui, sans-serif',
                     backgroundImage: "",
                     christmasDecorEnabled: true,
-                    christmasBannerText: "🎄 Merry Christmas & Happy New Year · NAgency CRM 🎅"
+                    christmasBannerText: "🎄 Merry Christmas & Happy New Year · NAgency CRM 🎅",
+                    topGarlandImage: ""
                 },
                 gmailSession: {
                     connected: false,
@@ -2432,54 +2467,70 @@
             if (cfg.christmasDecorEnabled === false) return "";
             const h = getActiveHolidayConfig(cfg);
             const fallbackVisual = `
-                <svg viewBox="0 0 280 150" class="w-full max-w-[260px] h-auto mx-auto" xmlns="http://www.w3.org/2000/svg">
-                    <ellipse cx="140" cy="134" rx="115" ry="10" fill="#dce7e2" />
-                    <polygon points="188,18 152,66 172,66 144,102 168,102 138,128 238,128 208,102 232,102 204,66 224,66" fill="#1b5e3a" />
-                    <rect x="182" y="128" width="12" height="8" fill="#6d4c3d" />
-                    <polygon points="188,8 192,16 200,17 194,22 196,30 188,26 180,30 182,22 176,17 184,16" fill="#f59e0b" />
-                    <circle cx="174" cy="78" r="4.5" fill="#dc2626" />
-                    <circle cx="204" cy="88" r="4.5" fill="#f59e0b" />
-                    <circle cx="168" cy="112" r="4.5" fill="#0284c7" />
-                    <circle cx="206" cy="114" r="4.5" fill="#dc2626" />
-                    <circle cx="96" cy="54" r="16" fill="#fde68a" />
-                    <circle cx="91" cy="52" r="2.2" fill="#1e293b" />
-                    <circle cx="101" cy="52" r="2.2" fill="#1e293b" />
-                    <path d="M78,44 Q96,18 116,44 Z" fill="#dc2626" />
-                    <rect x="76" y="42" width="42" height="7" rx="3.5" fill="#ffffff" />
-                    <circle cx="118" cy="45" r="5" fill="#ffffff" />
-                    <path d="M74,70 L118,70 L124,126 L68,126 Z" fill="#dc2626" />
-                    <rect x="73" y="96" width="46" height="8" fill="#1e293b" />
-                    <rect x="90" y="94" width="12" height="12" rx="2" fill="#f59e0b" />
-                    <rect x="82" y="78" width="28" height="18" rx="3" fill="#16a34a" />
-                    <rect x="94" y="78" width="4" height="18" fill="#facc15" />
-                    <rect x="82" y="85" width="28" height="4" fill="#facc15" />
+                <svg viewBox="0 0 280 124" class="w-full max-w-[260px] h-auto ml-auto drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="145" cy="112" rx="112" ry="8" fill="rgba(255,255,255,0.2)" />
+                    <polygon points="196,10 162,56 180,56 154,88 176,88 148,108 244,108 216,88 238,88 212,56 230,56" fill="#16a34a" />
+                    <polygon points="196,10 184,34 208,34" fill="#fde047" />
+                    <rect x="190" y="108" width="12" height="6" fill="#78350f" />
+                    <circle cx="182" cy="66" r="4.5" fill="#ef4444" />
+                    <circle cx="212" cy="76" r="4.5" fill="#facc15" />
+                    <circle cx="176" cy="96" r="4.5" fill="#38bdf8" />
+                    <circle cx="216" cy="96" r="4.5" fill="#ef4444" />
+                    <rect x="158" y="96" width="18" height="14" rx="2" fill="#dc2626" />
+                    <rect x="224" y="98" width="16" height="12" rx="2" fill="#eab308" />
+                    <circle cx="96" cy="44" r="15" fill="#fde68a" />
+                    <path d="M78,36 Q96,12 116,36 Z" fill="#dc2626" />
+                    <rect x="76" y="34" width="42" height="7" rx="3.5" fill="#ffffff" />
+                    <circle cx="116" cy="36" r="5" fill="#ffffff" />
+                    <path d="M74,60 L118,60 L126,110 L66,110 Z" fill="#dc2626" />
+                    <rect x="82" y="70" width="28" height="18" rx="3" fill="#15803d" />
+                    <rect x="94" y="70" width="4" height="18" fill="#facc15" />
                 </svg>
             `;
             return `
-                <div class="holiday-hero-banner p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 items-center gap-5">
-                    <div class="lg:col-span-7 space-y-2.5">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9a5b13]">
-                            ✦ ${escapeHtml(h.badge)}
+                <div class="holiday-hero-banner px-5 py-4 sm:px-7 sm:py-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
+                    <div class="lg:col-span-8 space-y-1.5">
+                        <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#fde68a]">
+                            — ${escapeHtml(h.badge)}
                         </div>
-                        <h3 class="text-xl sm:text-2xl font-extrabold text-[#143829] leading-snug">
+                        <h3 class="font-display-serif text-xl sm:text-3xl font-bold text-white leading-snug">
                             ${escapeHtml(h.headline)}
                         </h3>
-                        <p class="text-xs sm:text-sm text-[#3f5247] font-medium">
+                        <p class="text-xs sm:text-sm text-white/90 font-medium">
                             ${escapeHtml(h.subline)}
                         </p>
-                        <div class="pt-1 flex flex-wrap items-center gap-2">
-                            <span class="holiday-pill-btn">${escapeHtml(h.pillLabel)}</span>
-                        </div>
                     </div>
-                    <div class="lg:col-span-5 flex items-center justify-center">
+                    <div class="lg:col-span-4 flex items-center justify-end">
                         ${
                             h.bannerImage
-                                ? `<img src="${h.bannerImage}" alt="${escapeHtml(h.label)}" class="max-h-40 w-auto rounded-2xl object-contain" />`
+                                ? `<img src="${h.bannerImage}" alt="${escapeHtml(h.label)}" class="max-h-28 w-full lg:w-auto rounded-2xl object-cover border border-white/25 shadow-md" />`
                                 : fallbackVisual
                         }
                     </div>
                 </div>
             `;
+        }
+
+        function applyTopGarlandAppearance(appCfg) {
+            const garlandEl = document.getElementById("holidayTopGarland");
+            if (!garlandEl) return;
+            if (appCfg.christmasDecorEnabled === false) {
+                garlandEl.style.display = "none";
+                return;
+            }
+            garlandEl.style.display = "block";
+            const customGarland = (appCfg.topGarlandImage || "").trim();
+            if (customGarland) {
+                garlandEl.style.backgroundImage = `url("${customGarland}")`;
+                garlandEl.style.backgroundSize = "auto 100%";
+                garlandEl.style.backgroundRepeat = "repeat-x";
+                garlandEl.style.backgroundPosition = "left center";
+            } else {
+                garlandEl.style.backgroundImage = "";
+                garlandEl.style.backgroundSize = "";
+                garlandEl.style.backgroundRepeat = "";
+                garlandEl.style.backgroundPosition = "";
+            }
         }
 
         function applyGlobalAppearance() {
@@ -2500,6 +2551,8 @@
             root.style.setProperty("--bg-app", preset.bg);
             root.style.setProperty("--font-crm", fontFamily);
             root.style.setProperty("--bg-image", bgImg);
+
+            applyTopGarlandAppearance(appCfg);
 
             const sidebarBadge = document.getElementById("sidebarBrandBadge");
             if (sidebarBadge) sidebarBadge.style.backgroundColor = accent;
@@ -2818,12 +2871,12 @@
 
                 <div class="card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">BÀN LÀM VIỆC KHÁCH HÀNG</div>
-                        <h3 class="text-xl sm:text-2xl font-extrabold text-[#143829] mt-0.5">Quản lý khách hàng & hành trình chăm sóc</h3>
-                        <p class="text-xs text-[#5e6e65] mt-1">Xem hồ sơ, đặt lịch task việc, gửi biểu mẫu Consent và đối chiếu bảng minh họa trực tuyến.</p>
+                        <div class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#8b5a2b]">BÀN LÀM VIỆC KHÁCH HÀNG</div>
+                        <h3 class="font-display-serif text-2xl sm:text-3xl font-bold text-[#143829] mt-0.5">Mỗi khách, một hành trình.</h3>
+                        <p class="text-xs text-[#5e6e65] mt-1">Xem mức quan tâm, kế hoạch và bước tiếp theo ngay trên từng dòng.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button type="button" onclick="openBulkMessageModal()" class="btn btn-sm">✉️ Nhắn nhiều khách</button>
+                        <button type="button" onclick="openBulkMessageModal()" class="btn btn-sm">💬 Nhắn nhiều khách</button>
                         <button type="button" onclick="openNewCustomerModal()" class="btn btn-sm">+ Thêm khách</button>
                         <button type="button" onclick="openQuickNoteModal()" class="btn btn-primary btn-sm">📝 Ghi chú nhanh</button>
                     </div>
@@ -2832,31 +2885,46 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold text-[#143829]">${visible.length}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">Tổng khách</span>
+                            <span class="font-display-serif text-2xl font-bold text-[#143829]">${visible.length}</span>
+                            <span class="text-xs text-[#5e6e65] font-medium">khách trong danh sách</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold text-emerald-700">${approvedCount}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">Đã Approved/Issued</span>
+                            <span class="font-display-serif text-2xl font-bold text-[#143829]">${approvedCount}</span>
+                            <span class="text-xs text-[#5e6e65] font-medium">khách đã issued</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold text-[#c95b28]">${priorityCount}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">Cần ưu tiên</span>
+                            <span class="font-display-serif text-2xl font-bold text-[#143829]">${priorityCount}</span>
+                            <span class="text-xs text-[#5e6e65] font-medium">cần ưu tiên</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold text-red-700">${overdueCustomerCount}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">Có việc quá hạn</span>
+                            <span class="font-display-serif text-2xl font-bold text-[#c95b28]">${overdueCustomerCount}</span>
+                            <span class="text-xs text-[#5e6e65] font-medium">khách có việc quá hạn</span>
                         </div>
                     </div>
                 </div>
 
                 <div class="card p-4 space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#efe9dc]">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="setCustomerQuickFilter('ALL')" class="btn btn-sm ${_customerQuickFilter === "ALL" ? "btn-primary" : ""}">Tất cả</button>
+                            <button type="button" onclick="setCustomerQuickFilter('today')" class="btn btn-sm ${_customerQuickFilter === "today" ? "btn-primary" : ""}">Có lịch hôm nay · VN</button>
+                            <button type="button" onclick="setCustomerQuickFilter('no_next_step')" class="btn btn-sm ${_customerQuickFilter === "no_next_step" ? "btn-primary" : ""}">Chưa có bước tiếp theo</button>
+                            <button type="button" onclick="setCustomerQuickFilter('overdue')" class="btn btn-sm ${_customerQuickFilter === "overdue" ? "btn-primary" : ""}">Khách cần nhắc</button>
+                            <button type="button" onclick="setCustomerQuickFilter('ALL')" class="btn btn-sm">Nháp / cần bổ sung</button>
+                            <button type="button" onclick="showToast('Đã lưu bộ lọc hiện tại.')" class="text-[11px] font-bold text-[#5e6e65] hover:text-[#143829] px-2 cursor-pointer">↑ Lưu bộ lọc</button>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="setCustomerViewMode('compact')" class="btn btn-sm ${isCompact ? "btn-primary" : ""}">Gọn</button>
+                            <button type="button" onclick="setCustomerViewMode('detailed')" class="btn btn-sm ${!isCompact ? "btn-primary" : ""}">Chi tiết</button>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
                         <div class="md:col-span-2">
                             <label class="block font-bold mb-1">Tìm kiếm khách hàng</label>
@@ -2897,40 +2965,39 @@
                                 }
                             </div>
                             <select class="field-select" onchange="setCustomerStateFilter(this.value)">
-                                <option value="ALL" ${_customerFilterState === "ALL" ? "selected" : ""}>Mọi tiểu bang</option>
-                                ${availableStates
-                                    .map(
-                                        (st) =>
-                                            `<option value="${escapeHtml(st)}" ${_customerFilterState === st ? "selected" : ""}>${escapeHtml(st)}</option>`
-                                    )
-                                    .join("")}
+                                <option value="ALL" ${_customerFilterState === "ALL" ? "selected" : ""}>Tất cả tiểu bang</option>
+                                ${availableStates.map((st) => `<option value="${escapeHtml(st)}" ${_customerFilterState === st ? "selected" : ""}>${escapeHtml(st)}</option>`).join("")}
                             </select>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f0ede6]">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="setCustomerQuickFilter('ALL')" class="btn btn-sm ${_customerQuickFilter === "ALL" ? "btn-primary" : ""}">Tất cả</button>
-                            <button type="button" onclick="setCustomerQuickFilter('today')" class="btn btn-sm ${_customerQuickFilter === "today" ? "btn-primary" : ""}">Có lịch hôm nay (${todayTaskCustomerIds.size})</button>
-                            <button type="button" onclick="setCustomerQuickFilter('no_next_step')" class="btn btn-sm ${_customerQuickFilter === "no_next_step" ? "btn-primary" : ""}">Chưa có bước tiếp theo</button>
-                            <button type="button" onclick="setCustomerQuickFilter('overdue')" class="btn btn-sm ${_customerQuickFilter === "overdue" ? "btn-accent" : ""}">Quá hạn / cần nhắc (${overdueCustomerCount})</button>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="text-[11px] text-[#5e6e65]">
+                            Hiển thị <strong>${sortedFiltered.length}</strong> / <strong>${visible.length}</strong> khách hàng.
                         </div>
-
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-2">
                             <select class="field-select py-1.5 text-xs w-auto" onchange="setCustomerSortBy(this.value)">
                                 <option value="interactions_desc" ${_customerSortBy === "interactions_desc" ? "selected" : ""}>Tương tác đã ghi: nhiều → ít</option>
-                                <option value="updated_desc" ${_customerSortBy === "updated_desc" ? "selected" : ""}>Cập nhật gần nhất</option>
+                                <option value="updated_desc" ${_customerSortBy === "updated_desc" ? "selected" : ""}>Cập nhật mới nhất</option>
                                 <option value="name_asc" ${_customerSortBy === "name_asc" ? "selected" : ""}>Tên A → Z</option>
                             </select>
-                            <div class="inline-flex rounded-lg border border-[#d6d9d7] overflow-hidden">
-                                <button type="button" onclick="setCustomerViewMode('compact')" class="px-2.5 py-1.5 font-bold cursor-pointer ${_customerViewMode === "compact" ? "bg-[#143829] text-white" : "bg-white text-[#1b2a22]"}">Gọn</button>
-                                <button type="button" onclick="setCustomerViewMode('detailed')" class="px-2.5 py-1.5 font-bold cursor-pointer ${_customerViewMode === "detailed" ? "bg-[#143829] text-white" : "bg-white text-[#1b2a22]"}">Chi tiết</button>
-                            </div>
+                            <button type="button" onclick="render();" class="btn btn-sm" title="Làm mới danh sách">↻</button>
                         </div>
                     </div>
                 </div>
 
-                <div class="space-y-3">
+                <div class="crm-table-shell">
+                    <table class="w-full text-left border-collapse min-w-[820px]">
+                        <thead>
+                            <tr class="border-b border-[#e6e2d8] bg-[#faf9f5] text-[10px] font-extrabold uppercase tracking-wider text-[#5e6e65]">
+                                <th class="py-3 px-4">Khách hàng</th>
+                                <th class="py-3 px-3">Trao đổi gần đây</th>
+                                <th class="py-3 px-3">Case issued & hợp đồng</th>
+                                <th class="py-3 px-3">Tiến trình chăm sóc</th>
+                                <th class="py-3 px-4 text-right">Bước tiếp theo</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#eef1ed] text-xs">
                     ${
                         sortedFiltered.length
                             ? sortedFiltered
@@ -2941,49 +3008,73 @@
                                       const nextTask = openTasks[0] || null;
                                       const isOverdue = overdueTaskCustomerIds.has(Number(rec.id));
                                       const score = getCustomerInteractionScore(rec);
+                                      const initials = String(rec.name || "KH")
+                                          .trim()
+                                          .split(/\s+/)
+                                          .slice(-2)
+                                          .map((w) => w[0] || "")
+                                          .join("")
+                                          .toUpperCase();
+                                      const isIssued = rec.approvalStatus && rec.approvalStatus.startsWith("approved_");
 
                                       return `
-                        <div class="card ${isCompact ? "p-3" : "p-4"} flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${isOverdue ? "border-red-300" : ""}">
-                            <div class="space-y-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" onclick="openCustomerDrawer(${rec.id})" class="text-base font-extrabold text-[#143829] hover:underline text-left cursor-pointer">
-                                        ${escapeHtml(rec.name)}
-                                    </button>
-                                    ${formatApprovalBadge(rec.approvalStatus)}
-                                    <span class="badge bg-[#f3f5f4] text-[#143829]">${escapeHtml(rec.purpose || "—")}</span>
-                                    ${rec.state ? `<span class="badge bg-slate-100 text-slate-700">${escapeHtml(rec.state)}</span>` : ""}
-                                    ${isOverdue ? `<span class="badge bg-red-100 text-red-800">Quá hạn</span>` : ""}
-                                </div>
-                                <div class="text-xs text-[#5e6e65] flex flex-wrap gap-x-4 gap-y-1">
-                                    <span>📱 ${escapeHtml(formatPhoneForCustomer(rec.cellPhone || rec.workPhone, rec))}</span>
-                                    <span>✉️ ${escapeHtml(rec.email || "—")}</span>
-                                    <span>👤 Sale: <strong>${escapeHtml(rec.ownerName || "—")}</strong></span>
-                                    <span>💬 ${score} tương tác</span>
-                                    <span>🕒 ${escapeHtml(rec.updatedAt || "")}</span>
-                                </div>
-                                ${
-                                    _customerViewMode === "detailed"
-                                        ? `
-                                    ${latestNote ? `<div class="text-xs text-[#1b2a22] pt-0.5 truncate max-w-2xl">📝 ${escapeHtml(latestNote)}</div>` : ""}
-                                    <div class="text-[11px] text-[#0369a1] font-semibold">
-                                        ${nextTask ? `⏭️ Bước tiếp theo: ${escapeHtml(nextTask.title)} (${escapeHtml(nextTask.dueDate || "—")})` : `⏭️ Chưa có bước tiếp theo`}
+                            <tr class="${isCompact ? "h-14" : ""} hover:bg-[#f8faf8] transition ${isOverdue ? "bg-red-50/30" : ""}">
+                                <td class="py-3.5 px-4 align-top">
+                                    <div class="flex items-start gap-2.5">
+                                        <div class="w-8 h-8 rounded-full bg-[#e6efe9] text-[#143829] font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                                            ${escapeHtml(initials || "KH")}
+                                        </div>
+                                        <div class="min-w-0 space-y-0.5">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <button type="button" onclick="openCustomerDrawer(${rec.id})" class="font-bold text-sm text-[#143829] hover:underline text-left cursor-pointer">
+                                                    ${escapeHtml(rec.name)}
+                                                </button>
+                                                ${rec.state ? `<span class="text-[10px] font-bold text-[#5e6e65]">${escapeHtml(rec.state)}</span>` : ""}
+                                                ${isOverdue ? `<span class="badge bg-red-100 text-red-800">Quá hạn</span>` : ""}
+                                            </div>
+                                            <div class="text-[11px] text-[#5e6e65]">
+                                                Cell: ${escapeHtml(formatPhoneForCustomer(rec.cellPhone || rec.workPhone, rec))}
+                                            </div>
+                                            ${!isCompact && rec.email ? `<div class="text-[11px] text-[#64748b] truncate max-w-[210px]">${escapeHtml(rec.email)}</div>` : ""}
+                                        </div>
                                     </div>
-                                `
-                                        : ``
-                                }
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                                <button type="button" class="btn btn-sm" onclick="openTaskCreateModal(${rec.id})">Đặt lịch</button>
-                                <button type="button" class="btn btn-sm" onclick="openConsentModal(${rec.id})">📝 Consent</button>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="openCustomerDrawer(${rec.id})">Hồ sơ</button>
-                            </div>
-                        </div>
+                                </td>
+                                <td class="py-3.5 px-3 align-top">
+                                    <div class="font-bold text-[#143829]">${score} <span class="font-normal text-[#5e6e65]">tương tác</span></div>
+                                    <div class="text-[11px] text-[#64748b]">${escapeHtml(rec.updatedAt || "—")}</div>
+                                    ${!isCompact && latestNote ? `<div class="text-[11px] text-[#1b2a22] mt-1 max-w-[220px] truncate">${escapeHtml(latestNote)}</div>` : ""}
+                                </td>
+                                <td class="py-3.5 px-3 align-top">
+                                    <div class="text-[10px] font-bold uppercase text-[#5e6e65]">${escapeHtml(rec.purpose || "—")}</div>
+                                    <div class="font-extrabold text-sm text-[#143829]">${isIssued ? "Issued" : "$0.00"}</div>
+                                    <div class="mt-0.5">${formatApprovalBadge(rec.approvalStatus)}</div>
+                                </td>
+                                <td class="py-3.5 px-3 align-top">
+                                    <div class="font-bold text-[#143829]">${isIssued ? "Đã phê duyệt" : "Tìm hiểu nhu cầu"}</div>
+                                    <div class="text-[11px] text-[#5e6e65]">Sale: ${escapeHtml(rec.ownerName || "—")}</div>
+                                </td>
+                                <td class="py-3.5 px-4 align-top text-right">
+                                    <div class="inline-flex flex-col items-end gap-1.5">
+                                        ${
+                                            nextTask
+                                                ? `<span class="text-[11px] font-semibold text-[#0369a1] max-w-[190px] truncate">${escapeHtml(nextTask.title)} (${escapeHtml(nextTask.dueDate || "—")})</span>`
+                                                : `<span class="text-[11px] text-[#64748b]">Chưa đặt bước tiếp theo</span>`
+                                        }
+                                        <div class="flex flex-wrap justify-end gap-1">
+                                            <button type="button" class="btn btn-sm" onclick="openTaskCreateModal(${rec.id})">Đặt lịch</button>
+                                            <button type="button" class="btn btn-sm" onclick="openConsentModal(${rec.id})">Consent</button>
+                                            <button type="button" class="btn btn-primary btn-sm" onclick="openCustomerDrawer(${rec.id})">Hồ sơ</button>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
                     `;
                                   })
                                   .join("")
-                            : `<div class="card p-8 text-center text-xs text-[#5e6e65]">Không có khách hàng nào khớp với bộ lọc hiện tại.</div>`
+                            : `<tr><td colspan="5" class="p-8 text-center text-xs text-[#5e6e65]">Không có khách hàng nào khớp với bộ lọc hiện tại.</td></tr>`
                     }
+                        </tbody>
+                    </table>
                 </div>
             `;
         }
@@ -4149,6 +4240,7 @@
 
                                 <div class="flex flex-wrap items-center gap-2 pt-1">
                                     <button type="button" onclick="sendConsentFormLink(${c.id}, '${key}')" class="btn btn-primary btn-sm">📤 Gửi & Mở link</button>
+                                    <button type="button" onclick="sendConsentViaGmail(${c.id}, '${key}')" class="btn btn-sm bg-sky-50 border-sky-200 text-sky-900">✉️ Gửi qua Gmail</button>
                                     <button type="button" onclick="copyConsentPrefillLink(${c.id}, '${key}')" class="btn btn-sm">Copy link</button>
                                     <button type="button" onclick="recordConsentOpened(${c.id}, '${key}')" class="btn btn-sm">Báo đã mở link</button>
                                     <button type="button" onclick="recordConsentSigned(${c.id}, '${key}')" class="btn btn-accent btn-sm">Báo đã ký Consent</button>
@@ -4217,20 +4309,112 @@
             showToast(`Đã chuẩn bị & gửi ${tpl.label} cho ${c.name}.`);
         }
 
+        function buildConsentEmailBody(customer, formKey, prefillUrl) {
+            const tpl = CONSENT_FORM_TEMPLATES[formKey] || CONSENT_FORM_TEMPLATES.form1;
+            const agencyName = state.settings?.agencyName || "NAgency Insurance";
+            return [
+                `Chào ${customer?.name || "Quý khách"},`,
+                ``,
+                `${agencyName} gửi bạn biểu mẫu ${tpl.label}.`,
+                `SĐT & Email của bạn đã được tự động điền sẵn; vui lòng tự nhập Họ tên và ký xác nhận tại liên kết dưới đây:`,
+                prefillUrl,
+                ``,
+                `Trân trọng,`,
+                `${agencyName}`
+            ].join("\n");
+        }
+
+        async function sendConsentViaGmail(customerId, formKey) {
+            const rawCust = state.customers.find((x) => Number(x.id) === Number(customerId));
+            if (!rawCust) return;
+            const c = normalizeCustomerRecord(rawCust);
+            const emailVal = (c.email || "").trim();
+            if (!emailVal) {
+                showToast("Khách hàng chưa có địa chỉ email để gửi Consent.");
+                return;
+            }
+            const tpl = CONSENT_FORM_TEMPLATES[formKey] || CONSENT_FORM_TEMPLATES.form1;
+            const phoneVal = (c.cellPhone || c.workPhone || "").trim();
+            const prefillUrl = c.consents[formKey]?.prefillUrl || buildPrefilledConsentUrl(c, formKey);
+            const subject = `[${tpl.label}] Link xác nhận Consent cho ${c.name}`;
+            const body = buildConsentEmailBody(c, formKey, prefillUrl);
+
+            const sentDirect = await dispatchEmailViaConnectedGmail({ to: emailVal, subject, body });
+            const nowLabel = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+            const prev = c.consents[formKey];
+            const nextRec = {
+                ...prev,
+                formKey,
+                status: prev.status === "signed" ? "signed" : prev.status === "opened" ? "opened" : "sent",
+                prefillUrl,
+                prefilledPhone: phoneVal,
+                prefilledEmail: emailVal,
+                sentAt: `Hôm nay · ${nowLabel}`
+            };
+            nextRec.receiptText = buildConsentReceiptText(c, formKey, nextRec);
+            c.consents[formKey] = nextRec;
+            rawCust.consents = c.consents;
+
+            const sender = state.gmailSession?.connected && state.gmailSession?.email
+                ? state.gmailSession.email
+                : (getCurrentAccount()?.email || "nagency.workspace@gmail.com");
+
+            rawCust.notes.push(
+                `[${tpl.label}] Đã gửi email Consent qua Gmail tới ${emailVal} (${sentDirect ? "Gmail API" : "Soạn thư Gmail"}).`
+            );
+            rawCust.updatedAt = "Vừa xong";
+            rawCust.updatedAtMs = Date.now();
+
+            state.emails = Array.isArray(state.emails) ? state.emails : [];
+            state.emails.unshift({
+                id: Date.now(),
+                folder: "sent",
+                from: sender,
+                to: emailVal,
+                subject,
+                body,
+                sentAt: `Hôm nay · ${nowLabel}`
+            });
+
+            saveState({ createBackup: true, reason: "consent-sent-gmail" });
+            render();
+            openConsentModal(c.id);
+            if (_activeDrawerCustomerId && Number(_activeDrawerCustomerId) === c.id) {
+                openCustomerDrawer(c.id);
+            }
+            showToast(
+                sentDirect
+                    ? `Đã gửi trực tiếp ${tpl.label} qua Gmail API tới ${emailVal}.`
+                    : `Đã mở Gmail soạn thư ${tpl.label} tới ${emailVal}.`
+            );
+        }
+
         function copyConsentPrefillLink(customerId, formKey) {
             const rawCust = state.customers.find((x) => Number(x.id) === Number(customerId));
             if (!rawCust) return;
             const c = normalizeCustomerRecord(rawCust);
-            const url = c.consents[formKey]?.prefillUrl || buildPrefilledConsentUrl(c, formKey);
-            const tempInput = document.createElement("textarea");
-            tempInput.value = url;
+            const prefillUrl = c.consents[formKey]?.prefillUrl || buildPrefilledConsentUrl(c, formKey);
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(prefillUrl).then(
+                    () => showToast("Đã copy link Consent tự động điền SĐT & Email."),
+                    () => fallbackCopyText(prefillUrl)
+                );
+            } else {
+                fallbackCopyText(prefillUrl);
+            }
+        }
+
+        function fallbackCopyText(text) {
+            const tempInput = document.createElement("input");
+            tempInput.value = text;
             document.body.appendChild(tempInput);
             tempInput.select();
             try {
                 document.execCommand("copy");
                 showToast("Đã copy link Consent tự động điền SĐT & Email.");
             } catch (err) {
-                showToast("Link: " + url);
+                showToast("Không thể copy tự động, hãy sao chép thủ công.");
             }
             document.body.removeChild(tempInput);
         }
@@ -4312,41 +4496,23 @@
             if (!rawCust) return;
             const c = normalizeCustomerRecord(rawCust);
             const tpl = CONSENT_FORM_TEMPLATES[formKey] || CONSENT_FORM_TEMPLATES.form1;
-            const rec = c.consents[formKey];
-            _consentReceiptContext = { customerId: c.id, formKey };
-            const content = rec.receiptText || buildConsentReceiptText(c, formKey, rec);
+            const rec = c.consents[formKey] || {};
+            const receiptText = rec.receiptText || buildConsentReceiptText(c, formKey, rec);
+            _consentReceiptContext = { customerId: c.id, formKey, receiptText };
 
             const card = document.getElementById("consentReceiptCard");
             if (!card) return;
             card.innerHTML = `
                 <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
                     <div>
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">BIÊN BẢN CONSENT LƯU TRÊN CRM</div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">BIÊN BẢN CONSENT</div>
                         <h3 class="text-lg font-extrabold text-[#143829]">${escapeHtml(tpl.label)} · ${escapeHtml(c.name)}</h3>
                     </div>
                     <button type="button" onclick="closeConsentReceiptModal()" class="btn btn-sm">✕</button>
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div>
-                        <label class="block font-bold mb-1">Tên khách hàng đã ký</label>
-                        <input id="consentSignerNameInput" type="text" class="field-input" value="${escapeHtml(rec.signerName || "")}" placeholder="Khách tự điền trên form hoặc nhập tại đây" />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Ghi chú xác nhận chữ ký</label>
-                        <input id="consentSignatureNoteInput" type="text" class="field-input" value="${escapeHtml(rec.signatureNote || "")}" placeholder="Ví dụ: Đã ký hoàn tất trên Jotform" />
-                    </div>
-                </div>
-
-                <div class="flex justify-end">
-                    <button type="button" onclick="saveConsentReceiptDetails()" class="btn btn-primary btn-sm">Lưu thông tin biên bản</button>
-                </div>
-
-                <pre class="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-4 text-xs text-[#0f172a] whitespace-pre-wrap leading-relaxed">${escapeHtml(content)}</pre>
-
+                <pre class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3.5 text-[11px] whitespace-pre-wrap font-mono text-[#1b2a22]">${escapeHtml(receiptText)}</pre>
                 <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
-                    <button type="button" onclick="closeConsentReceiptModal()" class="btn btn-sm">Đóng</button>
-                    <button type="button" onclick="downloadConsentReceiptFile(${c.id}, '${formKey}')" class="btn btn-primary btn-sm">Tải về máy (.txt)</button>
+                    <button type="button" onclick="downloadConsentReceiptFile()" class="btn btn-primary btn-sm">Tải biên bản (.txt)</button>
                 </div>
             `;
             document.getElementById("consentReceiptModal")?.classList.add("open");
@@ -4357,89 +4523,183 @@
             _consentReceiptContext = null;
         }
 
-        function saveConsentReceiptDetails() {
+        function downloadConsentReceiptFile() {
             if (!_consentReceiptContext) return;
-            const { customerId, formKey } = _consentReceiptContext;
-            const rawCust = state.customers.find((x) => Number(x.id) === Number(customerId));
-            if (!rawCust) return;
-            const c = normalizeCustomerRecord(rawCust);
-            const rec = c.consents[formKey];
-
-            rec.signerName = (document.getElementById("consentSignerNameInput")?.value || "").trim();
-            rec.signatureNote = (document.getElementById("consentSignatureNoteInput")?.value || "").trim();
-            rec.receiptText = buildConsentReceiptText(c, formKey, rec);
-
-            rawCust.consents = c.consents;
-            rawCust.updatedAt = "Vừa xong";
-            rawCust.updatedAtMs = Date.now();
-            saveState({ createBackup: true, reason: "consent-receipt-updated" });
-            openConsentReceiptModal(customerId, formKey);
-            showToast("Đã cập nhật biên bản Consent.");
-        }
-
-        function downloadConsentReceiptFile(customerId, formKey) {
-            const rawCust = state.customers.find((x) => Number(x.id) === Number(customerId));
-            if (!rawCust) return;
-            const c = normalizeCustomerRecord(rawCust);
-            const rec = c.consents[formKey];
-            const content = rec.receiptText || buildConsentReceiptText(c, formKey, rec);
-            const safeCustomer = (c.name || "khach-hang")
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/^-|-$/g, "");
-            const fileName = `${safeCustomer || "khach-hang"}-${formKey}-consent.txt`;
-
-            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+            const blob = new Blob([_consentReceiptContext.receiptText], { type: "text/plain;charset=utf-8" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = fileName;
+            a.download = `consent-${_consentReceiptContext.customerId}-${_consentReceiptContext.formKey}.txt`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast(`Đã tải biên bản ${fileName} về máy.`);
+            showToast("Đã tải biên bản Consent.");
         }
 
         function renderCustomerConsentSummaryBlock(customer) {
             const c = normalizeCustomerRecord(customer);
             return `
-                <div class="card p-4 mb-4 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="font-extrabold text-sm text-[#143829]">Biểu mẫu Consent (Form 1 & Form 2)</div>
-                        <button type="button" onclick="openConsentModal(${c.id})" class="btn btn-primary btn-sm">Gửi & Theo dõi Consent</button>
+                <div class="card p-4 mb-4 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <div class="font-extrabold text-sm text-[#143829]">Trạng thái Consent Form 1 & Form 2</div>
+                        <button type="button" onclick="openConsentModal(${c.id})" class="btn btn-sm">Quản lý Consent</button>
                     </div>
-                    <div class="text-[11px] text-[#5e6e65]">
-                        Tự động điền SĐT (<strong>${escapeHtml(c.cellPhone || c.workPhone || "—")}</strong>) & Email (<strong>${escapeHtml(c.email || "—")}</strong>); khách tự điền Tên & Ký.
-                    </div>
-                    <div class="grid grid-cols-1 gap-2">
-                        ${["form1", "form2"]
-                            .map((key) => {
-                                const tpl = CONSENT_FORM_TEMPLATES[key];
-                                const rec = c.consents[key];
-                                return `
-                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <div>
-                                        <span class="font-bold text-[#143829]">${escapeHtml(tpl.label)}</span>
-                                        <span class="ml-2">${formatConsentStatusBadge(rec.status)}</span>
-                                        ${rec.signedAt ? `<div class="text-[11px] text-emerald-700 mt-0.5">Đã ký lúc ${escapeHtml(rec.signedAt)} · Người ký: <strong>${escapeHtml(rec.signerName || c.name)}</strong></div>` : ""}
-                                    </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <button type="button" onclick="openConsentReceiptModal(${c.id}, '${key}')" class="btn btn-sm">Xem lại</button>
-                                        <button type="button" onclick="downloadConsentReceiptFile(${c.id}, '${key}')" class="btn btn-sm">Tải về</button>
-                                    </div>
+                    ${["form1", "form2"]
+                        .map((key) => {
+                            const tpl = CONSENT_FORM_TEMPLATES[key];
+                            const rec = c.consents[key];
+                            return `
+                            <div class="rounded-lg bg-[#faf9f5] border border-[#e6e2d8] p-2.5 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-[#143829]">${escapeHtml(tpl.label)}</div>
+                                    <div class="text-[11px] text-[#5e6e65]">Gửi: ${escapeHtml(rec.sentAt || "—")} · Mở: ${escapeHtml(rec.openedAt || "—")} · Ký: ${escapeHtml(rec.signedAt || "—")}</div>
                                 </div>
-                            `;
-                            })
-                            .join("")}
-                    </div>
+                                ${formatConsentStatusBadge(rec.status)}
+                            </div>
+                        `;
+                        })
+                        .join("")}
                 </div>
             `;
         }
 
-        /* =========================================================================
-           9. GMAIL, CHỈNH SỬA GIAO DIỆN, LƯU TRỮ ĐÁM MÂY & CÀI ĐẶT
-           ========================================================================= */
+        function disconnectGmailAccount() {
+            state.gmailSession = { connected: false, email: "", connectedAt: "" };
+            saveState({ createBackup: true, reason: "gmail-disconnected" });
+            render();
+            showToast("Đã đăng xuất tài khoản Gmail khỏi CRM.");
+        }
+
+        function getGmailOAuthClientId() {
+            try {
+                return (localStorage.getItem(GMAIL_OAUTH_STORAGE_KEY) || "").trim();
+            } catch (err) {
+                return "";
+            }
+        }
+
+        function saveGmailOAuthClientId() {
+            const clientId = (document.getElementById("gmailOAuthClientIdInput")?.value || "").trim();
+            try {
+                if (clientId) {
+                    localStorage.setItem(GMAIL_OAUTH_STORAGE_KEY, clientId);
+                } else {
+                    localStorage.removeItem(GMAIL_OAUTH_STORAGE_KEY);
+                }
+            } catch (err) {}
+            showToast(clientId ? "Đã lưu Google OAuth Client ID cho Gmail API." : "Đã xóa Google OAuth Client ID.");
+        }
+
+        function connectGoogleGmailOAuth() {
+            const inputClientId = (document.getElementById("gmailOAuthClientIdInput")?.value || "").trim();
+            const clientId = inputClientId || getGmailOAuthClientId();
+            if (!clientId) {
+                showToast("Nhập Google OAuth Client ID trước, hoặc dùng 'Đăng nhập & Liên kết 1 lần' để soạn/mở Gmail nhanh.");
+                return;
+            }
+            try {
+                localStorage.setItem(GMAIL_OAUTH_STORAGE_KEY, clientId);
+            } catch (err) {}
+
+            const redirectUri = `${window.location.origin}${window.location.pathname}`;
+            const scope = encodeURIComponent("https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email");
+            const authUrl =
+                `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}` +
+                `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+                `&response_type=token&scope=${scope}&prompt=consent`;
+
+            const popup = window.open(authUrl, "nagency_gmail_oauth", "width=520,height=640");
+            if (!popup) {
+                showToast("Trình duyệt chặn popup đăng nhập Google. Vui lòng cho phép popup và thử lại.");
+                return;
+            }
+
+            const timer = setInterval(() => {
+                try {
+                    if (popup.closed) {
+                        clearInterval(timer);
+                        return;
+                    }
+                    const hash = popup.location.hash || "";
+                    if (hash.includes("access_token=")) {
+                        const params = new URLSearchParams(hash.replace(/^#/, ""));
+                        const token = params.get("access_token") || "";
+                        popup.close();
+                        clearInterval(timer);
+                        if (!token) return;
+
+                        fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
+                            .then((r) => r.json())
+                            .then((info) => {
+                                const emailVal = (info?.email || getCurrentAccount()?.email || "").trim().toLowerCase();
+                                const nowLabel = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+                                state.gmailSession = {
+                                    connected: true,
+                                    provider: "google_oauth",
+                                    accessToken: token,
+                                    email: emailVal,
+                                    displayName: info?.name || getCurrentAccount()?.name || emailVal,
+                                    connectedAt: `OAuth Gmail lúc ${nowLabel}`
+                                };
+                                saveState({ createBackup: true, reason: "gmail-oauth-connected" });
+                                render();
+                                showToast(`Đã kết nối trực tiếp Gmail API (${emailVal})!`);
+                            })
+                            .catch(() => {
+                                showToast("Đã nhận token Gmail nhưng không đọc được thông tin tài khoản.");
+                            });
+                    }
+                } catch (err) {
+                    // Cross-origin khi đang ở trang accounts.google.com
+                }
+            }, 300);
+        }
+
+        function encodeBase64UrlUtf8(str) {
+            const bytes = new TextEncoder().encode(str);
+            let bin = "";
+            for (let i = 0; i < bytes.length; i++) {
+                bin += String.fromCharCode(bytes[i]);
+            }
+            return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+
+        async function dispatchEmailViaConnectedGmail({ to, subject, body }) {
+            const session = state.gmailSession || {};
+            if (session.connected && session.provider === "google_oauth" && session.accessToken) {
+                try {
+                    const rawMime = [
+                        `To: ${to}`,
+                        `Subject: =?UTF-8?B?${encodeBase64UrlUtf8(subject)}?=`,
+                        `Content-Type: text/plain; charset="UTF-8"`,
+                        ``,
+                        body
+                    ].join("\r\n");
+                    const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${session.accessToken}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ raw: encodeBase64UrlUtf8(rawMime) })
+                    });
+                    if (res.ok) return true;
+                } catch (err) {
+                    console.warn("Gmail API send fallback:", err);
+                }
+            }
+            const composeUrl =
+                `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}` +
+                `&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            try {
+                window.open(composeUrl, "_blank", "noopener,noreferrer");
+            } catch (err) {}
+            return false;
+        }
+
         function connectGmailAccount1Click() {
             const inputEl = document.getElementById("gmailConnectEmailInput");
             const emailVal = (inputEl?.value || "").trim().toLowerCase();
@@ -4450,6 +4710,8 @@
             const nowLabel = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
             state.gmailSession = {
                 connected: true,
+                provider: "compose_link",
+                accessToken: "",
                 email: emailVal,
                 displayName: getCurrentAccount()?.name || emailVal.split("@")[0],
                 connectedAt: `Đã liên kết lúc ${nowLabel}`
@@ -4458,17 +4720,50 @@
             render();
             showToast(`Đã đăng nhập & liên kết Gmail (${emailVal}) trực tiếp trên CRM.`);
         }
+        async function sendDirectGmailFromPage() {
+            const to = (document.getElementById("inlineMailToInput")?.value || "").trim();
+            const subject = (document.getElementById("inlineMailSubjectInput")?.value || "").trim();
+            const body = (document.getElementById("inlineMailBodyInput")?.value || "").trim();
+            if (!to || !subject || !body) {
+                showToast("Vui lòng nhập đầy đủ Email khách hàng, Tiêu đề và Nội dung thư.");
+                return;
+            }
+            const sentDirect = await dispatchEmailViaConnectedGmail({ to, subject, body });
+            const session = state.gmailSession || {};
+            const senderEmail = session.connected && session.email
+                ? session.email
+                : (getCurrentAccount()?.email || "nagency.workspace@gmail.com");
+            const nowLabel = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
-        function disconnectGmailAccount() {
-            state.gmailSession = {
-                connected: false,
-                email: "",
-                displayName: "",
-                connectedAt: ""
-            };
-            saveState({ createBackup: true, reason: "gmail-disconnected" });
+            state.emails = Array.isArray(state.emails) ? state.emails : [];
+            state.emails.unshift({
+                id: Date.now(),
+                folder: "sent",
+                from: senderEmail,
+                to,
+                subject,
+                body,
+                sentAt: `Hôm nay · ${nowLabel}`
+            });
+
+            const matchedCust = state.customers.find(
+                (c) => (c.email || "").trim().toLowerCase() === to.toLowerCase()
+            );
+            if (matchedCust) {
+                matchedCust.notes = Array.isArray(matchedCust.notes) ? matchedCust.notes : [];
+                matchedCust.notes.push(`[Gmail · ${nowLabel}] Gửi thư "${subject}" tới ${to} (${sentDirect ? "Gmail API" : "Soạn thư Gmail"}).`);
+                matchedCust.updatedAt = "Vừa xong";
+                matchedCust.updatedAtMs = Date.now();
+            }
+
+            saveState({ createBackup: true, reason: "gmail-sent-inline" });
+            _gmailFolder = "sent";
             render();
-            showToast("Đã ngắt liên kết tài khoản Gmail khỏi phiên làm việc.");
+            showToast(
+                sentDirect
+                    ? `Đã gửi trực tiếp Gmail API tới ${to} và lưu vào lịch sử.`
+                    : `Đã mở Gmail soạn thư tới ${to} và lưu vào lịch sử.`
+            );
         }
 
         function setGmailFolder(folder) {
@@ -4560,7 +4855,7 @@
             saveState({ createBackup: true, reason: "gmail-sent-inline" });
             _gmailFolder = "sent";
             render();
-            showToast(`Đã gửi Gmail tới ${to} và lưu vào lịch sử.`);
+            showToast(`Đã gửi email tới ${to} và lưu vào lịch sử.`);
         }
 
         function fillCustomerEmailToComposer(emailAddress) {
@@ -4594,7 +4889,11 @@
                             ? `
                         <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="text-emerald-900 font-semibold">
-                                ● Đã đăng nhập & liên kết Gmail trực tiếp: <strong>${escapeHtml(session.email)}</strong> (${escapeHtml(session.connectedAt || "Đã kết nối")})
+                                ● Đã đăng nhập & liên kết Gmail trực tiếp: <strong>${escapeHtml(session.email)}</strong>
+                                <span class="ml-1 badge bg-white text-emerald-800 border border-emerald-200">
+                                    ${session.provider === "google_oauth" ? "Gmail API gửi ngầm" : "Gmail Web Compose"}
+                                </span>
+                                <span class="text-[#5e6e65]">(${escapeHtml(session.connectedAt || "Đã kết nối")})</span>
                             </div>
                             <button type="button" onclick="disconnectGmailAccount()" class="btn btn-sm">Đăng xuất Gmail</button>
                         </div>
@@ -4605,6 +4904,14 @@
                             <div class="flex flex-col sm:flex-row gap-2">
                                 <input id="gmailConnectEmailInput" type="email" class="field-input bg-white" placeholder="Nhập địa chỉ Gmail của bạn (VD: ten@gmail.com)" value="${escapeHtml(getCurrentAccount()?.email || "")}" />
                                 <button type="button" onclick="connectGmailAccount1Click()" class="btn btn-primary shrink-0">Đăng nhập & Liên kết 1 lần</button>
+                            </div>
+                            <div class="pt-2 border-t border-[#bae6fd] space-y-2">
+                                <div class="font-bold text-[#0369a1]">Tùy chọn gửi ngầm qua Google OAuth Gmail API (nếu đã có Client ID):</div>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <input id="gmailOAuthClientIdInput" type="text" class="field-input bg-white" placeholder="Google OAuth Client ID (*.apps.googleusercontent.com)" value="${escapeHtml(getGmailOAuthClientId())}" />
+                                    <button type="button" onclick="saveGmailOAuthClientId()" class="btn btn-sm bg-white shrink-0">Lưu Client ID</button>
+                                    <button type="button" onclick="connectGoogleGmailOAuth()" class="btn btn-sm bg-[#0284c7] border-[#0284c7] text-white shrink-0">Kết nối Google OAuth</button>
+                                </div>
                             </div>
                         </div>
                     `
@@ -4934,7 +5241,7 @@
             reader.onload = () => {
                 handleHolidayFieldChange("bannerImage", String(reader.result || ""));
                 render();
-                showToast("Đã tải ảnh mùa lễ lên (bấm 'Save cài đặt' để đồng bộ cho toàn bộ Sale).");
+                showToast("Đã tải ảnh banner mùa lễ lên (bấm 'Save cài đặt' để đồng bộ cho toàn bộ Sale).");
             };
             reader.readAsDataURL(file);
         }
@@ -4943,7 +5250,37 @@
             if (!isAdminAccount()) return;
             handleHolidayFieldChange("bannerImage", "");
             render();
-            showToast("Đã xóa ảnh riêng của mùa lễ (bấm 'Save cài đặt' để lưu).");
+            showToast("Đã xóa ảnh riêng của banner mùa lễ (bấm 'Save cài đặt' để lưu).");
+        }
+
+        function handleTopGarlandImageUpload(event) {
+            if (!isAdminAccount()) return;
+            const file = event?.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const currentApp = _appearanceDraft || state.appearance || {};
+                _appearanceDraft = {
+                    ...currentApp,
+                    topGarlandImage: String(reader.result || "")
+                };
+                applyGlobalAppearance();
+                render();
+                showToast("Đã tải ảnh dải trang trí trên cùng (bấm 'Save cài đặt' để đồng bộ cho toàn bộ Sale).");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearTopGarlandImage() {
+            if (!isAdminAccount()) return;
+            const currentApp = _appearanceDraft || state.appearance || {};
+            _appearanceDraft = {
+                ...currentApp,
+                topGarlandImage: ""
+            };
+            applyGlobalAppearance();
+            render();
+            showToast("Đã gỡ ảnh dải trang trí trên cùng (bấm 'Save cài đặt' để lưu).");
         }
 
         function renderSettingsPage(container) {
@@ -5086,7 +5423,23 @@
                                     />
                                 </div>
                                 <div class="md:col-span-2 rounded-xl border border-[#e6e2d8] bg-white p-3 space-y-2">
-                                    <label class="block font-bold text-[#143829]">Hình ảnh minh họa / banner riêng cho mùa lễ này</label>
+                                    <label class="block font-bold text-[#143829]">1. Thay ảnh dải vòng hoa / đèn trang trí trên cùng (ảnh 1)</label>
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <input type="file" accept="image/*" class="text-xs" onchange="handleTopGarlandImageUpload(event)" />
+                                        ${
+                                            appCfg.topGarlandImage
+                                                ? `<button type="button" class="btn btn-sm" onclick="clearTopGarlandImage()">Gỡ ảnh dải trên cùng</button>`
+                                                : ``
+                                        }
+                                    </div>
+                                    ${
+                                        appCfg.topGarlandImage
+                                            ? `<img src="${appCfg.topGarlandImage}" alt="Ảnh dải trang trí trên cùng" class="h-10 w-full rounded-lg object-cover border border-[#e6e2d8]" />`
+                                            : `<div class="text-[11px] text-[#5e6e65]">Đang dùng dải vòng hoa Giáng sinh mặc định (hoặc tải ảnh ngang để lặp toàn chiều rộng).</div>`
+                                    }
+                                </div>
+                                <div class="md:col-span-2 rounded-xl border border-[#e6e2d8] bg-white p-3 space-y-2">
+                                    <label class="block font-bold text-[#143829]">2. Thay ảnh minh họa / banner mùa lễ (ảnh 2)</label>
                                     <div class="flex flex-wrap items-center gap-3">
                                         <input type="file" accept="image/*" class="text-xs" onchange="handleHolidayImageUpload(event)" />
                                         ${
