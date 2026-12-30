@@ -754,7 +754,7 @@
         const SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
         const SUPABASE_KEY = "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
         const SUPABASE_ROW_ID = "nagency_main";
-        const ILLUSTRATION_BOARD_URL = "https://nagency-minhhoa.lovable.app";
+        const ILLUSTRATION_BOARD_URL = "https://summary.5waysinsurance.com/";
         const ADMIN_EMAIL = "stevennguyen.nagency@gmail.com";
         const ADMIN_DEFAULT_PASS = "nagency2025";
         const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
@@ -850,6 +850,9 @@
         let _customerFilterPurpose = "ALL";
         let _customerFilterApproval = "ALL";
         let _customerFilterState = "ALL";
+        let _customerQuickFilter = "ALL";
+        let _customerSortBy = "interactions_desc";
+        let _customerViewMode = "detailed";
         let _customerSearchQuery = "";
         let _gmailFolder = "sent";
         let _chatWidgetOpen = false;
@@ -2600,11 +2603,132 @@
             render();
         }
 
+        function setCustomerQuickFilter(quickKey) {
+            const valid = ["ALL", "today", "no_next_step", "overdue"];
+            _customerQuickFilter = valid.includes(quickKey) ? quickKey : "ALL";
+            render();
+        }
+
+        function setCustomerSortBy(sortKey) {
+            const valid = ["interactions_desc", "updated_desc", "name_asc"];
+            _customerSortBy = valid.includes(sortKey) ? sortKey : "interactions_desc";
+            render();
+        }
+
+        function setCustomerViewMode(mode) {
+            _customerViewMode = mode === "compact" ? "compact" : "detailed";
+            render();
+        }
+
+        function normalizePhoneSearchDigits(rawValue) {
+            const withoutCountry = String(rawValue || "").replace(/\+1\s*/g, "");
+            return withoutCountry.replace(/\D/g, "");
+        }
+
+        function getTodayIsoDateStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        function getCustomerOpenTasks(customerId) {
+            const idNum = Number(customerId);
+            return (state.tasks || []).filter((t) => t && !t.done && Number(t.customerId) === idNum);
+        }
+
+        function getCustomerInteractionScore(customer) {
+            const rec = normalizeCustomerRecord(customer);
+            const notesCount = Array.isArray(rec.notes) ? rec.notes.length : 0;
+            const filesCount = Array.isArray(rec.files) ? rec.files.length : 0;
+            const emailLower = (rec.email || "").trim().toLowerCase();
+            const mailCount = emailLower
+                ? (state.emails || []).filter((m) => (m.to || "").trim().toLowerCase() === emailLower).length
+                : 0;
+            const taskCount = (state.tasks || []).filter((t) => Number(t.customerId) === Number(rec.id)).length;
+            return notesCount + filesCount + mailCount + taskCount;
+        }
+
+        function openBulkMessageModal() {
+            const visible = getVisibleCustomers();
+            const modal = document.getElementById("accountModal");
+            const card = document.getElementById("accountModalCard");
+            if (!modal || !card) return;
+
+            card.innerHTML = `
+                <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">THAO TÁC NHANH</div>
+                        <h3 class="text-lg font-extrabold text-[#143829]">Nhắn nhiều khách (${visible.length} hồ sơ)</h3>
+                    </div>
+                    <button type="button" onclick="closeAccountModal()" class="btn btn-sm">✕</button>
+                </div>
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="block font-bold mb-1">Tiêu đề gửi hàng loạt *</label>
+                        <input id="bulkMailSubjectInput" type="text" class="field-input" placeholder="Ví dụ: Cập nhật quyền lợi & lịch hỗ trợ hồ sơ" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Nội dung tin nhắn / email *</label>
+                        <textarea id="bulkMailBodyInput" rows="4" class="field-textarea" placeholder="Nhập nội dung gửi tới các khách hàng đang hiển thị..."></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
+                        <button type="button" onclick="closeAccountModal()" class="btn">Hủy</button>
+                        <button type="button" onclick="sendBulkMessageToVisibleCustomers()" class="btn btn-primary">Gửi & Ghi lịch sử</button>
+                    </div>
+                </div>
+            `;
+            modal.classList.add("open");
+        }
+
+        function sendBulkMessageToVisibleCustomers() {
+            const subject = (document.getElementById("bulkMailSubjectInput")?.value || "").trim();
+            const body = (document.getElementById("bulkMailBodyInput")?.value || "").trim();
+            if (!subject || !body) {
+                showToast("Vui lòng nhập đầy đủ tiêu đề và nội dung.");
+                return;
+            }
+            const targets = getVisibleCustomers().filter((c) => (c.email || "").trim());
+            if (!targets.length) {
+                showToast("Không có khách hàng nào có email trong danh sách hiện tại.");
+                return;
+            }
+            const sender =
+                state.gmailSession?.connected && state.gmailSession?.email
+                    ? state.gmailSession.email
+                    : getCurrentAccount()?.email || "nagency.workspace@gmail.com";
+            const nowLabel = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+
+            state.emails = Array.isArray(state.emails) ? state.emails : [];
+            targets.forEach((c, idx) => {
+                state.emails.unshift({
+                    id: Date.now() + idx,
+                    folder: "sent",
+                    from: sender,
+                    to: c.email,
+                    subject,
+                    body,
+                    sentAt: `Hôm nay · ${nowLabel}`
+                });
+                c.notes = Array.isArray(c.notes) ? c.notes : [];
+                c.notes.push(`[Nhắn nhiều khách · ${nowLabel}] "${subject}"`);
+                c.updatedAt = "Vừa xong";
+                c.updatedAtMs = Date.now();
+            });
+
+            saveState({ createBackup: true, reason: "bulk-message-sent" });
+            closeAccountModal();
+            render();
+            showToast(`Đã gửi & lưu lịch sử cho ${targets.length} khách hàng.`);
+        }
+
         function renderCustomersPage(container) {
             if (!container) return;
             const visible = getVisibleCustomers();
+            const todayIso = getTodayIsoDateStr();
             const q = (_customerSearchQuery || "").trim().toLowerCase();
-            const qDigits = (_customerSearchQuery || "").replace(/\D/g, "");
+            const qDigits = normalizePhoneSearchDigits(_customerSearchQuery);
 
             const availableStates = Array.from(
                 new Set(
@@ -2614,6 +2738,24 @@
                 )
             ).sort();
 
+            const visibleIdSet = new Set(visible.map((c) => Number(c.id)));
+            const openTasksForVisible = (state.tasks || []).filter(
+                (t) => t && !t.done && visibleIdSet.has(Number(t.customerId))
+            );
+            const overdueTaskCustomerIds = new Set(
+                openTasksForVisible
+                    .filter((t) => t.dueDate && String(t.dueDate).trim() < todayIso)
+                    .map((t) => Number(t.customerId))
+            );
+            const todayTaskCustomerIds = new Set(
+                openTasksForVisible
+                    .filter((t) => t.dueDate && String(t.dueDate).trim() === todayIso)
+                    .map((t) => Number(t.customerId))
+            );
+            const customersWithAnyOpenTaskIds = new Set(
+                openTasksForVisible.map((t) => Number(t.customerId))
+            );
+
             const filtered = visible.filter((c) => {
                 if (_customerFilterPurpose !== "ALL" && c.purpose !== _customerFilterPurpose) {
                     return false;
@@ -2622,6 +2764,15 @@
                     return false;
                 }
                 if (_customerFilterState !== "ALL" && (c.state || "").trim().toUpperCase() !== _customerFilterState) {
+                    return false;
+                }
+                if (_customerQuickFilter === "today" && !todayTaskCustomerIds.has(Number(c.id))) {
+                    return false;
+                }
+                if (_customerQuickFilter === "no_next_step" && customersWithAnyOpenTaskIds.has(Number(c.id))) {
+                    return false;
+                }
+                if (_customerQuickFilter === "overdue" && !overdueTaskCustomerIds.has(Number(c.id))) {
                     return false;
                 }
                 if (q || qDigits.length >= 3) {
@@ -2637,7 +2788,7 @@
                     ]
                         .join(" ")
                         .toLowerCase();
-                    const phoneDigits = `${c.cellPhone || ""} ${c.workPhone || ""}`.replace(/\D/g, "");
+                    const phoneDigits = normalizePhoneSearchDigits(`${c.cellPhone || ""} ${c.workPhone || ""}`);
                     const matchesText = q && hay.includes(q);
                     const matchesPhone = qDigits.length >= 3 && phoneDigits.includes(qDigits);
                     if (!matchesText && !matchesPhone) return false;
@@ -2645,8 +2796,21 @@
                 return true;
             });
 
+            const sortedFiltered = [...filtered].sort((a, b) => {
+                if (_customerSortBy === "name_asc") {
+                    return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+                }
+                if (_customerSortBy === "updated_desc") {
+                    return Number(b.updatedAtMs || b.id || 0) - Number(a.updatedAtMs || a.id || 0);
+                }
+                const scoreDiff = getCustomerInteractionScore(b) - getCustomerInteractionScore(a);
+                if (scoreDiff !== 0) return scoreDiff;
+                return Number(b.updatedAtMs || b.id || 0) - Number(a.updatedAtMs || a.id || 0);
+            });
+
             const approvedCount = visible.filter((c) => c.approvalStatus && c.approvalStatus.startsWith("approved_")).length;
             const priorityCount = visible.filter((c) => c.approvalStatus === "following").length;
+            const overdueCustomerCount = overdueTaskCustomerIds.size;
 
             container.innerHTML = `
                 ${renderHolidayHeroBannerHtml()}
@@ -2655,9 +2819,10 @@
                     <div>
                         <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">BÀN LÀM VIỆC KHÁCH HÀNG</div>
                         <h3 class="text-xl sm:text-2xl font-extrabold text-[#143829] mt-0.5">Quản lý khách hàng & hành trình chăm sóc</h3>
-                        <p class="text-xs text-[#5e6e65] mt-1">Xem hồ sơ, tạo task việc, gửi biểu mẫu Consent và đối chiếu bảng minh họa trực tuyến.</p>
+                        <p class="text-xs text-[#5e6e65] mt-1">Xem hồ sơ, đặt lịch task việc, gửi biểu mẫu Consent và đối chiếu bảng minh họa trực tuyến.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="openBulkMessageModal()" class="btn btn-sm">✉️ Nhắn nhiều khách</button>
                         <button type="button" onclick="openNewCustomerModal()" class="btn btn-sm">+ Thêm khách</button>
                         <button type="button" onclick="openQuickNoteModal()" class="btn btn-primary btn-sm">📝 Ghi chú nhanh</button>
                     </div>
@@ -2667,89 +2832,117 @@
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
                             <span class="text-2xl font-extrabold text-[#143829]">${visible.length}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">khách trong danh sách</span>
+                            <span class="text-xs text-[#5e6e65] font-semibold">Tổng khách</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
                             <span class="text-2xl font-extrabold text-emerald-700">${approvedCount}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">khách đã Approved</span>
+                            <span class="text-xs text-[#5e6e65] font-semibold">Đã Approved/Issued</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
                             <span class="text-2xl font-extrabold text-[#c95b28]">${priorityCount}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">đang theo dõi / cần care</span>
+                            <span class="text-xs text-[#5e6e65] font-semibold">Cần ưu tiên</span>
                         </div>
                     </div>
                     <div class="card p-4">
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-extrabold text-[#0284c7]">${filtered.length}</span>
-                            <span class="text-xs text-[#5e6e65] font-semibold">kết quả đang hiển thị</span>
+                            <span class="text-2xl font-extrabold text-red-700">${overdueCustomerCount}</span>
+                            <span class="text-xs text-[#5e6e65] font-semibold">Có việc quá hạn</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="card p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                    <div>
-                        <label class="block font-bold mb-1">Tìm kiếm khách hàng</label>
-                        <input
-                            type="text"
-                            class="field-input"
-                            value="${escapeHtml(_customerSearchQuery)}"
-                            placeholder="Dán số điện thoại, tìm tên, email, bang hoặc ghi chú..."
-                            oninput="_customerSearchQuery = this.value; render();"
-                        />
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Mục đích bảo hiểm</label>
-                        <select class="field-select" onchange="setCustomerPurposeFilter(this.value)">
-                            <option value="ALL" ${_customerFilterPurpose === "ALL" ? "selected" : ""}>Mọi mục đích</option>
-                            <option value="Health Care / ACA" ${_customerFilterPurpose === "Health Care / ACA" ? "selected" : ""}>Health Care / ACA</option>
-                            <option value="Life Ins / IUL" ${_customerFilterPurpose === "Life Ins / IUL" ? "selected" : ""}>Life Ins / IUL</option>
-                            <option value="Bảo hiểm nhà xe" ${_customerFilterPurpose === "Bảo hiểm nhà xe" ? "selected" : ""}>Bảo hiểm nhà xe</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-bold mb-1">Trạng thái hồ sơ</label>
-                        <select class="field-select" onchange="setCustomerApprovalFilter(this.value)">
-                            <option value="ALL" ${_customerFilterApproval === "ALL" ? "selected" : ""}>Mọi trạng thái hồ sơ</option>
-                            <option value="following" ${_customerFilterApproval === "following" ? "selected" : ""}>Đang theo dõi</option>
-                            <option value="approved_health_care" ${_customerFilterApproval === "approved_health_care" ? "selected" : ""}>Đã Approved Health Care</option>
-                            <option value="approved_life_ins" ${_customerFilterApproval === "approved_life_ins" ? "selected" : ""}>Đã Approved Life Ins</option>
-                            <option value="approved_home_auto" ${_customerFilterApproval === "approved_home_auto" ? "selected" : ""}>Đã Approved Bảo hiểm nhà xe</option>
-                        </select>
-                    </div>
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="font-bold">Tiểu bang (State)</label>
-                            ${
-                                _customerFilterState !== "ALL"
-                                    ? `<button type="button" onclick="setCustomerStateFilter('ALL')" class="text-[11px] font-bold text-[#c95b28] hover:underline cursor-pointer">Xóa lọc</button>`
-                                    : ``
-                            }
+                <div class="card p-4 space-y-3 text-xs">
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <div class="md:col-span-2">
+                            <label class="block font-bold mb-1">Tìm kiếm khách hàng</label>
+                            <input
+                                type="text"
+                                class="field-input"
+                                value="${escapeHtml(_customerSearchQuery)}"
+                                placeholder="Dán SĐT (+1, dấu, khoảng trắng), tên, email, bang, ghi chú..."
+                                oninput="_customerSearchQuery = this.value; render();"
+                            />
                         </div>
-                        <select class="field-select" onchange="setCustomerStateFilter(this.value)">
-                            <option value="ALL" ${_customerFilterState === "ALL" ? "selected" : ""}>Mọi tiểu bang</option>
-                            ${availableStates
-                                .map(
-                                    (st) =>
-                                        `<option value="${escapeHtml(st)}" ${_customerFilterState === st ? "selected" : ""}>${escapeHtml(st)}</option>`
-                                )
-                                .join("")}
-                        </select>
+                        <div>
+                            <label class="block font-bold mb-1">Mục đích bảo hiểm</label>
+                            <select class="field-select" onchange="setCustomerPurposeFilter(this.value)">
+                                <option value="ALL" ${_customerFilterPurpose === "ALL" ? "selected" : ""}>Mọi mục đích</option>
+                                <option value="Health Care / ACA" ${_customerFilterPurpose === "Health Care / ACA" ? "selected" : ""}>Health Care / ACA</option>
+                                <option value="Life Ins / IUL" ${_customerFilterPurpose === "Life Ins / IUL" ? "selected" : ""}>Life Ins / IUL</option>
+                                <option value="Bảo hiểm nhà xe" ${_customerFilterPurpose === "Bảo hiểm nhà xe" ? "selected" : ""}>Bảo hiểm nhà xe</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Trạng thái hồ sơ</label>
+                            <select class="field-select" onchange="setCustomerApprovalFilter(this.value)">
+                                <option value="ALL" ${_customerFilterApproval === "ALL" ? "selected" : ""}>Mọi trạng thái hồ sơ</option>
+                                <option value="following" ${_customerFilterApproval === "following" ? "selected" : ""}>Đang theo dõi</option>
+                                <option value="approved_health_care" ${_customerFilterApproval === "approved_health_care" ? "selected" : ""}>Đã Approved Health Care</option>
+                                <option value="approved_life_ins" ${_customerFilterApproval === "approved_life_ins" ? "selected" : ""}>Đã Approved Life Ins</option>
+                                <option value="approved_home_auto" ${_customerFilterApproval === "approved_home_auto" ? "selected" : ""}>Đã Approved Bảo hiểm nhà xe</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="font-bold">Tiểu bang (State)</label>
+                                ${
+                                    _customerFilterState !== "ALL"
+                                        ? `<button type="button" onclick="setCustomerStateFilter('ALL')" class="text-[11px] font-bold text-[#c95b28] hover:underline cursor-pointer">Xóa lọc</button>`
+                                        : ``
+                                }
+                            </div>
+                            <select class="field-select" onchange="setCustomerStateFilter(this.value)">
+                                <option value="ALL" ${_customerFilterState === "ALL" ? "selected" : ""}>Mọi tiểu bang</option>
+                                ${availableStates
+                                    .map(
+                                        (st) =>
+                                            `<option value="${escapeHtml(st)}" ${_customerFilterState === st ? "selected" : ""}>${escapeHtml(st)}</option>`
+                                    )
+                                    .join("")}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#f0ede6]">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="setCustomerQuickFilter('ALL')" class="btn btn-sm ${_customerQuickFilter === "ALL" ? "btn-primary" : ""}">Tất cả</button>
+                            <button type="button" onclick="setCustomerQuickFilter('today')" class="btn btn-sm ${_customerQuickFilter === "today" ? "btn-primary" : ""}">Có lịch hôm nay (${todayTaskCustomerIds.size})</button>
+                            <button type="button" onclick="setCustomerQuickFilter('no_next_step')" class="btn btn-sm ${_customerQuickFilter === "no_next_step" ? "btn-primary" : ""}">Chưa có bước tiếp theo</button>
+                            <button type="button" onclick="setCustomerQuickFilter('overdue')" class="btn btn-sm ${_customerQuickFilter === "overdue" ? "btn-accent" : ""}">Quá hạn / cần nhắc (${overdueCustomerCount})</button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select class="field-select py-1.5 text-xs w-auto" onchange="setCustomerSortBy(this.value)">
+                                <option value="interactions_desc" ${_customerSortBy === "interactions_desc" ? "selected" : ""}>Tương tác đã ghi: nhiều → ít</option>
+                                <option value="updated_desc" ${_customerSortBy === "updated_desc" ? "selected" : ""}>Cập nhật gần nhất</option>
+                                <option value="name_asc" ${_customerSortBy === "name_asc" ? "selected" : ""}>Tên A → Z</option>
+                            </select>
+                            <div class="inline-flex rounded-lg border border-[#d6d9d7] overflow-hidden">
+                                <button type="button" onclick="setCustomerViewMode('compact')" class="px-2.5 py-1.5 font-bold cursor-pointer ${_customerViewMode === "compact" ? "bg-[#143829] text-white" : "bg-white text-[#1b2a22]"}">Gọn</button>
+                                <button type="button" onclick="setCustomerViewMode('detailed')" class="px-2.5 py-1.5 font-bold cursor-pointer ${_customerViewMode === "detailed" ? "bg-[#143829] text-white" : "bg-white text-[#1b2a22]"}">Chi tiết</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 <div class="space-y-3">
                     ${
-                        filtered.length
-                            ? filtered
+                        sortedFiltered.length
+                            ? sortedFiltered
                                   .map((c) => {
                                       const rec = normalizeCustomerRecord(c);
                                       const latestNote = Array.isArray(rec.notes) && rec.notes.length ? rec.notes[rec.notes.length - 1] : "";
+                                      const openTasks = getCustomerOpenTasks(rec.id);
+                                      const nextTask = openTasks[0] || null;
+                                      const isOverdue = overdueTaskCustomerIds.has(Number(rec.id));
+                                      const score = getCustomerInteractionScore(rec);
+
                                       return `
-                        <div class="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="card ${isCompact ? "p-3" : "p-4"} flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${isOverdue ? "border-red-300" : ""}">
                             <div class="space-y-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" onclick="openCustomerDrawer(${rec.id})" class="text-base font-extrabold text-[#143829] hover:underline text-left cursor-pointer">
@@ -2758,18 +2951,29 @@
                                     ${formatApprovalBadge(rec.approvalStatus)}
                                     <span class="badge bg-[#f3f5f4] text-[#143829]">${escapeHtml(rec.purpose || "—")}</span>
                                     ${rec.state ? `<span class="badge bg-slate-100 text-slate-700">${escapeHtml(rec.state)}</span>` : ""}
+                                    ${isOverdue ? `<span class="badge bg-red-100 text-red-800">Quá hạn</span>` : ""}
                                 </div>
                                 <div class="text-xs text-[#5e6e65] flex flex-wrap gap-x-4 gap-y-1">
                                     <span>📱 ${escapeHtml(formatPhoneForCustomer(rec.cellPhone || rec.workPhone, rec))}</span>
                                     <span>✉️ ${escapeHtml(rec.email || "—")}</span>
                                     <span>👤 Sale: <strong>${escapeHtml(rec.ownerName || "—")}</strong></span>
+                                    <span>💬 ${score} tương tác</span>
                                     <span>🕒 ${escapeHtml(rec.updatedAt || "")}</span>
                                 </div>
-                                ${latestNote ? `<div class="text-xs text-[#1b2a22] pt-0.5 truncate max-w-2xl">📝 ${escapeHtml(latestNote)}</div>` : ""}
+                                ${
+                                    _customerViewMode === "detailed"
+                                        ? `
+                                    ${latestNote ? `<div class="text-xs text-[#1b2a22] pt-0.5 truncate max-w-2xl">📝 ${escapeHtml(latestNote)}</div>` : ""}
+                                    <div class="text-[11px] text-[#0369a1] font-semibold">
+                                        ${nextTask ? `⏭️ Bước tiếp theo: ${escapeHtml(nextTask.title)} (${escapeHtml(nextTask.dueDate || "—")})` : `⏭️ Chưa có bước tiếp theo`}
+                                    </div>
+                                `
+                                        : ``
+                                }
                             </div>
 
                             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                                <button type="button" class="btn btn-sm" onclick="openTaskCreateModal(${rec.id})">+ Task việc</button>
+                                <button type="button" class="btn btn-sm" onclick="openTaskCreateModal(${rec.id})">Đặt lịch</button>
                                 <button type="button" class="btn btn-sm" onclick="openConsentModal(${rec.id})">📝 Consent</button>
                                 <button type="button" class="btn btn-primary btn-sm" onclick="openCustomerDrawer(${rec.id})">Hồ sơ</button>
                             </div>
@@ -5222,6 +5426,27 @@
                     <button type="button" onclick="closeCustomerDrawer()" class="btn btn-sm">✕ Đóng</button>
                 </div>
 
+                <div class="card p-4 mb-4 space-y-2 text-xs bg-[#faf9f5]">
+                    <div class="font-extrabold text-sm text-[#143829]">Kế hoạch đang theo dõi & Trao đổi gần đây</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="rounded-lg bg-white border border-[#e6e2d8] p-2.5">
+                            <div class="text-[10px] font-bold text-[#5e6e65]">Mục đích</div>
+                            <div class="font-extrabold text-[#143829] mt-0.5">${escapeHtml(c.purpose || "—")}</div>
+                        </div>
+                        <div class="rounded-lg bg-white border border-[#e6e2d8] p-2.5">
+                            <div class="text-[10px] font-bold text-[#5e6e65]">Tiến trình / Tương tác</div>
+                            <div class="font-extrabold text-[#0284c7] mt-0.5">${getCustomerInteractionScore(c)} lượt ghi nhận</div>
+                        </div>
+                        <div class="rounded-lg bg-white border border-[#e6e2d8] p-2.5">
+                            <div class="text-[10px] font-bold text-[#5e6e65]">Hồ sơ & Biên bản</div>
+                            <div class="font-extrabold text-emerald-700 mt-0.5">${getCustomerRelatedFiles(c).length} tệp lưu trữ</div>
+                        </div>
+                    </div>
+                    <div class="text-[#1b2a22]">
+                        <strong>Ghi chú mới nhất:</strong> ${escapeHtml((c.notes && c.notes.length ? c.notes[c.notes.length - 1] : "Chưa có ghi chú."))}
+                    </div>
+                </div>
+
                 <div class="card p-4 mb-4 space-y-3">
                     <div class="font-extrabold text-sm text-[#143829]">Thông tin khách & Trạng thái duyệt hồ sơ</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -5290,6 +5515,27 @@
                                   .map((n) => `<div class="text-xs py-2 border-b border-[#f0ede6] last:border-b-0">${escapeHtml(n)}</div>`)
                                   .join("")
                             : `<div class="text-xs text-[#5e6e65]">Chưa có ghi chú nào.</div>`
+                    }
+                </div>
+
+                <div class="card p-4 mt-4 space-y-2">
+                    <div class="font-extrabold text-sm text-[#143829]">Hồ sơ / hợp đồng riêng biệt (${getCustomerRelatedFiles(c).length})</div>
+                    ${
+                        getCustomerRelatedFiles(c).length
+                            ? getCustomerRelatedFiles(c)
+                                  .map(
+                                      (f) => `
+                        <div class="rounded-lg bg-[#faf9f5] border border-[#e6e2d8] p-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0">
+                                <div class="font-bold text-[#143829] truncate">📄 ${escapeHtml(f.name)}</div>
+                                <div class="text-[11px] text-[#5e6e65] truncate">${escapeHtml(f.category)}${f.note ? ` · ${escapeHtml(f.note)}` : ""}</div>
+                            </div>
+                            <button type="button" onclick="downloadTaskRelatedFile(${c.id}, '${escapeHtml(f.id)}')" class="btn btn-sm shrink-0">Tải về</button>
+                        </div>
+                    `
+                                  )
+                                  .join("")
+                            : `<div class="text-xs text-[#5e6e65]">Chưa có hồ sơ hoặc biên bản lưu riêng.</div>`
                     }
                 </div>
             `;
