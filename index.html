@@ -125,11 +125,6 @@
                     <span class="px-2.5 py-1 rounded-full bg-[#e0f2fe] font-semibold">✓ Chat nội bộ riêng tư (3 tháng)</span>
                 </div>
             </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#0369a1]">
-                <span>Hệ thống CRM bảo mật nội bộ</span>
-                <span>Chỉ tài khoản được Admin phê duyệt mới có quyền truy cập</span>
-            </div>
         </div>
         <div class="lg:col-span-6 bg-white p-6 sm:p-12 flex flex-col justify-center">
             <div class="w-full max-w-md mx-auto space-y-5">
@@ -391,7 +386,8 @@
                 gmailSession: { connected: false, email: "", connectedAt: "" },
                 accounts: [
                     { id: "acc-admin", name: "Steven Nguyen", email: ADMIN_EMAIL, passwordHash: hashSecretPassword(ADMIN_DEFAULT_PASS), role: "admin", approved: true },
-                    { id: "acc-sale", name: "Khánh Linh", email: "khanhlinh.sale@gmail.com", passwordHash: hashSecretPassword("123456"), role: "sale", approved: true }
+                    { id: "acc-sale", name: "Khánh Linh", email: "khanhlinh.sale@gmail.com", passwordHash: hashSecretPassword("123456"), role: "sale", approved: true },
+                    { id: "acc-sale-2", name: "Duy Nam", email: "namduy.nguyen2511@gmail.com", passwordHash: hashSecretPassword("123456"), role: "sale", approved: false }
                 ],
                 customers: [
                     { id: 101, name: "Nguyễn Minh Anh", cellPhone: "408-555-0192", email: "minhanh@email.com", state: "CA", ssn: "", address: "", relatedCustomerIds: [], dob: `1992-${mmdd}`, purpose: "Health Care / ACA", approvalStatus: "approved_health_care", priority: "high", nextStepDate: new Date().toISOString().slice(0, 10), note: "Đang hoàn tất hồ sơ tái tục", ownerName: "Khánh Linh", ownerEmail: "khanhlinh.sale@gmail.com" },
@@ -490,6 +486,11 @@
                 if (event?.data?.type === "CHAT_UPDATED" && Array.isArray(event.data.chats)) {
                     syncChatsFromRemote(event.data.chats);
                 }
+                if (event?.data?.type === "PORTAL_UPDATED" && Array.isArray(event.data.accounts)) {
+                    state.accounts = mergeAccountsSafely(event.data.accounts, [], true);
+                    if (Array.isArray(event.data.chats)) syncChatsFromRemote(event.data.chats);
+                    if (state.activeRoute === "sales") render();
+                }
             };
         }
         window.addEventListener("storage", (event) => {
@@ -498,7 +499,7 @@
                     const parsed = JSON.parse(event.newValue);
                     if (Array.isArray(parsed?.chats)) syncChatsFromRemote(parsed.chats);
                     if (Array.isArray(parsed?.accounts) && state.activeRoute === "sales") {
-                        state.accounts = mergeAccountsSafely(parsed.accounts, state.accounts, true);
+                        state.accounts = mergeAccountsSafely(parsed.accounts, [], true);
                         render();
                     }
                 } catch (_) {}
@@ -978,16 +979,27 @@
         }
         function escapeHtml(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
         function showToast(msg) { const box = document.getElementById("toastContainer"); if (!box) return; const el = document.createElement("div"); el.className = "toast-item"; el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3400); }
+
         function saveState() {
             try {
                 state.chats = pruneExpiredChats(state.chats);
-                const prevSharedRaw = localStorage.getItem(SHARED_PORTAL_KEY);
-                const prevShared = prevSharedRaw ? JSON.parse(prevSharedRaw) : null;
-                state.accounts = mergeAccountsSafely(prevShared?.accounts, state.accounts, true);
+                state.accounts = mergeAccountsSafely(state.accounts, [], true);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                localStorage.setItem(SHARED_PORTAL_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), accounts: state.accounts, customers: state.customers, tasks: state.tasks, emails: state.emails, notes: state.notes, chats: state.chats }));
+                localStorage.setItem(SHARED_PORTAL_KEY, JSON.stringify({
+                    updatedAt: new Date().toISOString(),
+                    accounts: state.accounts,
+                    customers: state.customers,
+                    tasks: state.tasks,
+                    emails: state.emails,
+                    notes: state.notes,
+                    chats: state.chats
+                }));
+                if (_chatBroadcastChannel) {
+                    _chatBroadcastChannel.postMessage({ type: "PORTAL_UPDATED", accounts: state.accounts, chats: state.chats });
+                }
             } catch (_) {}
         }
+
         function setGateNotice(msg, tone = "info") {
             const box = document.getElementById("gateNoticeBox"); if (!box) return;
             if (!msg) { box.className = "hidden"; box.textContent = ""; return; }
@@ -1043,6 +1055,50 @@
             n.updatedAt = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
             saveState(); render();
             showToast(n.customerEmail ? `Đã gán note cho ${getCustomerNameByEmail(n.customerEmail) || n.customerEmail}.` : "Đã chuyển về Note chung.");
+        }
+
+        function handleAccountActionByEmail(action, email) {
+            if (!isAdminAccount()) {
+                showToast("Chỉ Admin mới có quyền thao tác tài khoản.");
+                return;
+            }
+            const targetEmail = String(email || "").trim().toLowerCase();
+            if (!targetEmail || targetEmail === ADMIN_EMAIL.toLowerCase()) {
+                showToast("Không thể thay đổi quyền hoặc xóa tài khoản Admin.");
+                return;
+            }
+            const idx = state.accounts.findIndex((a) => String(a.email || "").trim().toLowerCase() === targetEmail);
+            if (idx === -1) {
+                showToast("Không tìm thấy tài khoản cần thao tác.");
+                return;
+            }
+            const acc = state.accounts[idx];
+
+            if (action === "toggle") {
+                const nextApproved = !Boolean(acc.approved);
+                state.accounts[idx] = { ...acc, approved: nextApproved };
+                saveState();
+                render();
+                showToast(nextApproved ? `Đã cấp phép cho ${acc.name} (${acc.email}).` : `Đã khóa quyền của ${acc.name} (${acc.email}).`);
+                return;
+            }
+
+            if (action === "delete") {
+                state.accounts.splice(idx, 1);
+                saveState();
+                render();
+                showToast(`Đã xóa tài khoản ${acc.name} (${acc.email}).`);
+            }
+        }
+
+        function toggleAccountApproval(idOrEmail) {
+            const found = state.accounts.find((a) => String(a.id) === String(idOrEmail) || String(a.email).toLowerCase() === String(idOrEmail).toLowerCase());
+            if (found) handleAccountActionByEmail("toggle", found.email);
+        }
+
+        function deleteAccountItem(idOrEmail) {
+            const found = state.accounts.find((a) => String(a.id) === String(idOrEmail) || String(a.email).toLowerCase() === String(idOrEmail).toLowerCase());
+            if (found) handleAccountActionByEmail("delete", found.email);
         }
 
         function render() {
@@ -1389,17 +1445,47 @@
                             <input id="newSaleNameInput" type="text" class="field-input" placeholder="Họ và tên Sale" />
                             <input id="newSaleEmailInput" type="email" class="field-input" placeholder="Email đăng nhập" />
                             <input id="newSalePassInput" type="text" class="field-input" value="123456" placeholder="Mật khẩu" />
-                            <select id="newSaleApprovedSelect" class="field-select"><option value="true">Cấp phép ngay</option><option value="false">Chờ duyệt</option></select>
+                            <select id="newSaleApprovedSelect" class="field-select">
+                                <option value="true">Cấp phép ngay</option>
+                                <option value="false">Chờ duyệt</option>
+                            </select>
                             <button type="button" onclick="createSaleAccountFromAdmin()" class="btn btn-primary">+ Thêm Sale</button>
                         </div>
                     </div>
-                    <div class="space-y-2.5 text-xs">
+                    <div id="salesAccountsList" class="space-y-2.5 text-xs">
                         ${state.accounts.map((a) => {
-                            const accKey = String(a.id || a.email || "");
-                            const isOwner = a.role === "admin" || (a.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
-                            return `<div class="card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="flex items-center gap-2"><span class="font-extrabold text-sm text-[#143829]">${escapeHtml(a.name)}</span><span class="badge ${a.role === "admin" ? "bg-[#143829] text-white" : "bg-sky-100 text-sky-800"}">${a.role === "admin" ? "Admin" : "Sale"}</span><span class="badge ${a.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.approved ? "Đã cấp phép" : "Chờ duyệt"}</span></div><div class="text-[#5e6e65] mt-0.5">${escapeHtml(a.email)}</div></div>${!isOwner ? `<div class="flex gap-2"><button type="button" class="btn btn-sm" onclick="toggleAccountApproval('${escapeHtml(accKey)}')">${a.approved ? "Khóa quyền" : "Cấp phép"}</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteAccountItem('${escapeHtml(accKey)}')">Xóa</button></div>` : ""}</div>`;
+                            const emailNorm = String(a.email || "").trim().toLowerCase();
+                            const isOwner = a.role === "admin" || emailNorm === ADMIN_EMAIL.toLowerCase();
+                            return `
+                                <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-extrabold text-sm text-[#143829]">${escapeHtml(a.name)}</span>
+                                            <span class="badge ${a.role === "admin" ? "bg-[#143829] text-white" : "bg-sky-100 text-sky-800"}">${a.role === "admin" ? "Admin" : "Sale"}</span>
+                                            <span class="badge ${a.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.approved ? "Đã cấp phép" : "Chờ duyệt"}</span>
+                                        </div>
+                                        <div class="text-[#5e6e65] mt-0.5">${escapeHtml(a.email)}</div>
+                                    </div>
+                                    ${!isOwner ? `
+                                        <div class="flex gap-2">
+                                            <button type="button" class="btn btn-sm" data-acc-action="toggle" data-acc-email="${escapeHtml(emailNorm)}">${a.approved ? "Khóa quyền" : "Cấp phép"}</button>
+                                            <button type="button" class="btn btn-danger btn-sm" data-acc-action="delete" data-acc-email="${escapeHtml(emailNorm)}">Xóa</button>
+                                        </div>
+                                    ` : ""}
+                                </div>
+                            `;
                         }).join("")}
-                    </div>`;
+                    </div>
+                `;
+                const listEl = document.getElementById("salesAccountsList");
+                if (listEl && !listEl.dataset.bound) {
+                    listEl.dataset.bound = "1";
+                    listEl.addEventListener("click", (e) => {
+                        const btn = e.target.closest("button[data-acc-action]");
+                        if (!btn) return;
+                        handleAccountActionByEmail(btn.dataset.accAction, btn.dataset.accEmail);
+                    });
+                }
                 return;
             }
 
@@ -1602,30 +1688,6 @@
             state.accounts.push({ id: "acc-" + Date.now(), name, email, passwordHash: hashSecretPassword(rawPass), role: "sale", approved });
             saveState(); render(); showToast(`Đã tạo tài khoản Sale ${name}.`);
         }
-        function findAccountIndexByKey(key) {
-            const k = String(key || "").trim().toLowerCase();
-            return state.accounts.findIndex((item) => String(item.id || "").trim().toLowerCase() === k || String(item.email || "").trim().toLowerCase() === k);
-        }
-        function deleteAccountItem(id) {
-            if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền xóa tài khoản."); return; }
-            const idx = findAccountIndexByKey(id);
-            if (idx === -1) return;
-            const a = state.accounts[idx];
-            if (a.role === "admin" || (a.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) { showToast("Không thể xóa tài khoản Admin."); return; }
-            state.accounts.splice(idx, 1);
-            saveState(); render(); showToast(`Đã xóa tài khoản ${a.name || a.email}.`);
-        }
-        function toggleAccountApproval(id) {
-            if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền cấp phép tài khoản."); return; }
-            const idx = findAccountIndexByKey(id);
-            if (idx === -1) { showToast("Không tìm thấy tài khoản cần cập nhật."); return; }
-            const a = state.accounts[idx];
-            if (a.role === "admin" || (a.email || "").trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) { showToast("Tài khoản Admin luôn được cấp phép."); return; }
-            a.approved = !Boolean(a.approved);
-            state.accounts[idx] = { ...a };
-            saveState(); render();
-            showToast(a.approved ? `Đã cấp phép cho ${a.name || a.email}.` : `Đã khóa quyền của ${a.name || a.email}.`);
-        }
         function saveSettingsFromForm() {
             const agencyName = (document.getElementById("setAgencyNameInput")?.value || "NAgency Insurance").trim();
             const clientId = (document.getElementById("setGmailClientIdInput")?.value || "").trim();
@@ -1755,4 +1817,3 @@
     </script>
 </body>
 </html>
-```[cite: 1, 2, 3]
