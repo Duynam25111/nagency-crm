@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NAgency CRM — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&family=Lexend:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -145,19 +145,20 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-[#1e293b] mb-1">Mật khẩu</label>
-                        <input id="gatePasswordInput" type="password" class="field-input" placeholder="Nhập mật khẩu" onkeydown="if(event.key==='Enter')handleAuthGateSubmit()" />
+                        <input id="gatePasswordInput" type="password" class="field-input" placeholder="Nhập mật khẩu Supabase Auth" onkeydown="if(event.key==='Enter')handleAuthGateSubmit()" />
                     </div>
                     <div id="gateNameRow" class="hidden">
                         <label class="block text-xs font-bold text-[#1e293b] mb-1">Họ và tên nhân viên</label>
                         <input id="gateNameInput" type="text" class="field-input" placeholder="Ví dụ: Khánh Linh" />
                     </div>
                     <div id="gateNoticeBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold border"></div>
-                    <button type="button" onclick="handleAuthGateSubmit()" class="w-full py-3 px-4 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer">
+                    <button type="button" id="gateSubmitBtn" onclick="handleAuthGateSubmit()" class="w-full py-3 px-4 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer">
                         <span id="gateSubmitText">Vào không gian làm việc</span> →
                     </button>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                         <button type="button" id="gateToggleModeBtn" onclick="toggleAuthGateMode()" class="font-bold text-[#0284c7] hover:underline cursor-pointer">Chưa có tài khoản? Đăng ký bằng Email</button>
-                        <span class="text-[#64748b] font-medium">Xác thực Supabase Auth · Yêu cầu duyệt bởi Admin</span>
+                        <button type="button" onclick="sendResetPasswordEmailFromGate()" class="font-semibold text-[#475569] hover:text-[#0284c7] cursor-pointer">Quên mật khẩu?</button>
+                        <span class="text-[#64748b] font-medium">Yêu cầu duyệt bởi Admin</span>
                     </div>
                 </div>
             </div>
@@ -189,9 +190,10 @@
                 </div>
                 <div class="pt-3 border-t border-white/15 space-y-2">
                     <div class="sidebar-footer-text rounded-lg bg-white/10 p-2 text-[11px]">
-                        <div id="sidebarAccountName" class="font-bold text-white truncate">Steven Nguyen</div>
+                        <div id="sidebarAccountName" class="font-bold text-white truncate">Admin</div>
                         <div id="sidebarAccountRole" class="text-[10px] text-white/75 truncate">Admin</div>
                     </div>
+                    <button type="button" onclick="openChangePasswordModal()" class="sidebar-footer-text w-full py-1.5 px-2 rounded-lg bg-white/10 text-white text-[11px] font-bold cursor-pointer">🔑 Đổi mật khẩu</button>
                     <button type="button" onclick="logoutToGate()" class="w-full py-1.5 px-2 rounded-lg bg-white/10 text-white text-[11px] font-bold cursor-pointer">↪ Đăng xuất</button>
                 </div>
             </aside>
@@ -201,7 +203,9 @@
                         <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">HỆ THỐNG NAGENCY CRM</div>
                         <h2 id="headerPageTitle" class="text-lg sm:text-xl font-extrabold text-[#143829]">Trang chủ &amp; Thống kê</h2>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="openChangePasswordModal()" class="btn btn-sm">🔑 Đổi mật khẩu</button>
+                        <button type="button" onclick="saveCrmStateToSupabase(false)" class="btn btn-primary btn-sm">☁️ Lưu DB</button>
                         <button type="button" onclick="toggleChatDrawer()" class="btn btn-sm">💬 Chat nhỏ</button>
                         <span id="headerSyncStatusBadge" class="badge bg-sky-50 text-sky-800 border border-sky-200">☁️ Supabase</span>
                     </div>
@@ -256,6 +260,30 @@
         </div>
     </div>
 
+    <div id="changePasswordModal" class="modal-backdrop" onclick="if(event.target===this)closeChangePasswordModal()">
+        <div class="card w-full max-w-md p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
+                <h3 class="text-base font-extrabold text-[#143829]">Đổi mật khẩu tài khoản</h3>
+                <button type="button" onclick="closeChangePasswordModal()" class="btn btn-sm">✕</button>
+            </div>
+            <form id="changePasswordForm" class="space-y-3" onsubmit="submitChangePasswordModal(event)">
+                <div>
+                    <label class="block font-bold mb-1">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                    <input id="newPasswordInput" type="password" minlength="6" required class="field-input" placeholder="Nhập mật khẩu mới" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Nhập lại mật khẩu mới</label>
+                    <input id="confirmPasswordInput" type="password" minlength="6" required class="field-input" placeholder="Xác nhận mật khẩu mới" />
+                </div>
+                <div id="changePasswordMsg" class="text-[11px] font-semibold text-[#5e6e65] min-h-[16px]"></div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
+                    <button type="button" onclick="closeChangePasswordModal()" class="btn">Hủy</button>
+                    <button id="submitChangePasswordBtn" type="submit" class="btn btn-primary">Cập nhật mật khẩu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="taskDetailModal" class="modal-backdrop" onclick="if(event.target===this)closeTaskDetailModal()">
         <div id="taskDetailCard" class="card w-full max-w-xl p-6 space-y-4 text-xs"></div>
     </div>
@@ -289,26 +317,19 @@
     </div>
 
     <script>
-        // === SUPABASE CONFIG (THAY 2 GIÁ TRỊ DƯỚI ĐÂY) ===
         const SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
-        const CRM_STATE_ROW_ID = "nagency_main";
+        const CRM_STATE_ROW_ID = "default";
+        const DEFAULT_ADMIN_EMAIL = "namduy.nguyen2511@gmail.com";
+        const ADMIN_EMAIL = DEFAULT_ADMIN_EMAIL;
 
-        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: {
-                persistSession: true,
-                autoRefreshToken: true,
-                detectSessionInUrl: true
-            }
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
-
-        let _supabaseProfile = null;
-        let _supabaseSyncTimer = null;
 
         const STORAGE_KEY = "nagency_crm_state_v1";
         const SHARED_PORTAL_KEY = "nagency_crm_shared_portal_v1";
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
-        const ADMIN_EMAIL = "namduy.nguyen2511@gmail.com";
         const GMAIL_OAUTH_STORAGE_KEY = "nagency_crm_gmail_oauth_v1";
         const GMAIL_CLIENT_ID_STORAGE_KEY = "nagency_crm_gmail_client_id_v1";
         const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
@@ -355,6 +376,10 @@
         let _chatTargetEmail = "ALL";
         let _chatReplyTo = null;
         let _chatPendingAttachment = { dock: null, page: null };
+        let _supabaseSession = null;
+        let _supabaseProfile = null;
+        let _isBootstrappingAuth = false;
+        let _saveCloudTimer = null;
 
         function createDefaultState() {
             const nowMs = Date.now();
@@ -390,20 +415,20 @@
                 gmailSession: { connected: false, email: "", connectedAt: "" },
                 accounts: [],
                 customers: [
-                    { id: 101, name: "Nguyễn Minh Anh", cellPhone: "408-555-0192", email: "minhanh@email.com", state: "CA", ssn: "", address: "", relatedCustomerIds: [], dob: `1992-${mmdd}`, purpose: "Health Care / ACA", approvalStatus: "approved_health_care", priority: "high", nextStepDate: new Date().toISOString().slice(0, 10), note: "Đang hoàn tất hồ sơ tái tục", ownerName: "Khánh Linh", ownerEmail: "khanhlinh.sale@gmail.com" },
-                    { id: 102, name: "Trần Quốc Bảo", cellPhone: "714-555-0148", email: "quocbao@email.com", state: "TX", ssn: "", address: "", relatedCustomerIds: [], dob: "1988-08-19", purpose: "Life Insurance", approvalStatus: "approved_life", priority: "normal", nextStepDate: "", note: "Cần gửi bảng minh họa quyền lợi", ownerName: "Khánh Linh", ownerEmail: "khanhlinh.sale@gmail.com" }
+                    { id: 101, name: "Nguyễn Minh Anh", cellPhone: "408-555-0192", email: "minhanh@email.com", state: "CA", ssn: "", address: "", relatedCustomerIds: [], dob: `1992-${mmdd}`, purpose: "Health Care / ACA", approvalStatus: "approved_health_care", priority: "high", nextStepDate: new Date().toISOString().slice(0, 10), note: "Đang hoàn tất hồ sơ tái tục", ownerName: "Admin", ownerEmail: DEFAULT_ADMIN_EMAIL },
+                    { id: 102, name: "Trần Quốc Bảo", cellPhone: "714-555-0148", email: "quocbao@email.com", state: "TX", ssn: "", address: "", relatedCustomerIds: [], dob: "1988-08-19", purpose: "Life Insurance", approvalStatus: "approved_life", priority: "normal", nextStepDate: "", note: "Cần gửi bảng minh họa quyền lợi", ownerName: "Admin", ownerEmail: DEFAULT_ADMIN_EMAIL }
                 ],
                 tasks: [
-                    { id: "t-1", title: "Gọi xác nhận hồ sơ Nguyễn Minh Anh", detail: "Kiểm tra thu nhập ước tính ACA, xác nhận địa chỉ nhận thẻ và gửi lại Consent Form.", customerEmail: "minhanh@email.com", dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: "khanhlinh.sale@gmail.com" }
+                    { id: "t-1", title: "Gọi xác nhận hồ sơ Nguyễn Minh Anh", detail: "Kiểm tra thu nhập ước tính ACA, xác nhận địa chỉ nhận thẻ và gửi lại Consent Form.", customerEmail: "minhanh@email.com", dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: DEFAULT_ADMIN_EMAIL }
                 ],
                 emails: [
-                    { id: "m-1", folder: "sent", provider: "local_log", from: ADMIN_EMAIL, to: "minhanh@email.com", subject: "Chào mừng khách hàng NAgency", body: "Cảm ơn anh/chị đã tin tưởng NAgency CRM.", sentAt: "Hôm nay" }
+                    { id: "m-1", folder: "sent", provider: "local_log", from: DEFAULT_ADMIN_EMAIL, to: "minhanh@email.com", subject: "Chào mừng khách hàng NAgency", body: "Cảm ơn anh/chị đã tin tưởng NAgency CRM.", sentAt: "Hôm nay" }
                 ],
                 notes: [
                     { id: "n-1", title: "Ghi chú nhanh đầu ngày", content: "Kiểm tra lại hồ sơ tái tục Health Care cho Nguyễn Minh Anh.", color: "#fef9c3", customerEmail: "minhanh@email.com", updatedAt: "Hôm nay" }
                 ],
                 chats: [
-                    { id: "c-1", senderName: "Steven Nguyen", senderEmail: ADMIN_EMAIL, recipientEmail: "ALL", isPrivate: false, text: "Chào cả team, nhớ cập nhật lịch hẹn và ghi chú khách hàng trước 17h nhé!", time: "Hôm nay", createdAtMs: nowMs }
+                    { id: "c-1", senderName: "Admin", senderEmail: DEFAULT_ADMIN_EMAIL, recipientEmail: "ALL", isPrivate: false, text: "Chào cả team, nhớ cập nhật lịch hẹn và ghi chú khách hàng trước 17h nhé!", time: "Hôm nay", createdAtMs: nowMs }
                 ]
             };
         }
@@ -413,8 +438,7 @@
             return (Array.isArray(list) ? list : []).filter((m) => {
                 if (!m) return false;
                 const ts = Number(m.createdAtMs);
-                if (!Number.isFinite(ts) || ts <= 0) return true;
-                return ts >= cutoff;
+                return !Number.isFinite(ts) || ts <= 0 || ts >= cutoff;
             });
         }
 
@@ -425,133 +449,156 @@
                 if (!raw) return fb;
                 const p = JSON.parse(raw);
                 return {
-                    ...fb, ...p,
-                    currentUser: null,
+                    ...fb,
+                    ...p,
                     settings: { ...fb.settings, ...(p.settings || {}) },
                     appearance: { ...fb.appearance, ...(p.appearance || {}) },
                     gmailSession: { ...fb.gmailSession, ...(p.gmailSession || {}) },
-                    accounts: Array.isArray(p.accounts) ? p.accounts : [],
-                    customers: Array.isArray(p.customers) && p.customers.length ? p.customers : fb.customers,
-                    tasks: Array.isArray(p.tasks) && p.tasks.length ? p.tasks : fb.tasks,
-                    emails: Array.isArray(p.emails) && p.emails.length ? p.emails : fb.emails,
-                    notes: Array.isArray(p.notes) && p.notes.length ? p.notes : fb.notes,
-                    chats: pruneExpiredChats(Array.isArray(p.chats) ? p.chats : fb.chats)
+                    customers: Array.isArray(p.customers) ? p.customers : fb.customers,
+                    tasks: Array.isArray(p.tasks) ? p.tasks : fb.tasks,
+                    emails: Array.isArray(p.emails) ? p.emails : fb.emails,
+                    notes: Array.isArray(p.notes) ? p.notes : fb.notes,
+                    chats: pruneExpiredChats(p.chats || fb.chats)
                 };
             } catch (_) { return fb; }
         })();
 
-        function updateHeaderSyncBadge(status) {
+        function setSyncBadge(text, tone = "ok") {
             const el = document.getElementById("headerSyncStatusBadge");
             if (!el) return;
-            if (status === "synced") {
-                el.textContent = "☁️ Đã đồng bộ Supabase";
-                el.className = "badge bg-emerald-50 text-emerald-800 border border-emerald-200";
-            } else if (status === "error") {
-                el.textContent = "⚠️ Lỗi đồng bộ";
-                el.className = "badge bg-red-50 text-red-700 border border-red-200";
-            } else {
-                el.textContent = "☁️ Supabase";
-                el.className = "badge bg-sky-50 text-sky-800 border border-sky-200";
-            }
+            el.textContent = text;
+            const map = {
+                ok: "badge bg-emerald-50 text-emerald-800 border border-emerald-200",
+                busy: "badge bg-sky-50 text-sky-800 border border-sky-200",
+                warn: "badge bg-amber-50 text-amber-800 border border-amber-200"
+            };
+            el.className = map[tone] || map.ok;
         }
 
-        async function fetchApprovedProfile(userId) {
-            if (!userId) return { ok: false, message: "Chưa có phiên đăng nhập." };
-            const { data, error } = await sb
-                .from("profiles")
-                .select("id, email, full_name, role, status")
-                .eq("id", userId)
-                .single();
-
-            if (error || !data) {
-                return { ok: false, message: "Không tìm thấy hồ sơ tài khoản trên hệ thống." };
-            }
-            if (data.status !== "approved") {
-                return { ok: false, message: "Tài khoản đang chờ Admin cấp phép trên hệ thống." };
-            }
-            return { ok: true, profile: data };
+        function buildCrmPayloadSnapshot() {
+            return {
+                settings: state.settings,
+                appearance: state.appearance,
+                customers: state.customers,
+                tasks: state.tasks,
+                emails: state.emails,
+                notes: state.notes,
+                chats: pruneExpiredChats(state.chats)
+            };
         }
 
-        async function loadProfilesFromSupabase() {
-            if (!_supabaseProfile || _supabaseProfile.role !== "admin") return;
-            const { data, error } = await sb
-                .from("profiles")
-                .select("id, email, full_name, role, status, created_at")
-                .order("created_at", { ascending: false });
-
-            if (error || !Array.isArray(data)) return;
-            state.accounts = data.map((p) => ({
-                id: p.id,
-                name: p.full_name || p.email,
-                email: String(p.email || "").toLowerCase(),
-                role: p.role || "sale",
-                approved: p.status === "approved"
-            }));
+        function saveState(syncRemote = true) {
+            try {
+                state.chats = pruneExpiredChats(state.chats);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                localStorage.setItem(SHARED_PORTAL_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), ...buildCrmPayloadSnapshot() }));
+                if (_chatBroadcastChannel) {
+                    _chatBroadcastChannel.postMessage({ type: "CHAT_UPDATED", chats: state.chats });
+                }
+            } catch (_) {}
+            if (syncRemote && _supabaseSession && _supabaseProfile?.status === "approved") {
+                clearTimeout(_saveCloudTimer);
+                setSyncBadge("⏳ Chờ lưu...", "busy");
+                _saveCloudTimer = setTimeout(() => saveCrmStateToSupabase(true), 700);
+            }
         }
 
         async function loadCrmStateFromSupabase() {
-            const { data, error } = await sb
+            if (!_supabaseSession?.access_token) return;
+            setSyncBadge("⏳ Đang tải...", "busy");
+            const { data, error } = await supabaseClient
                 .from("crm_state")
-                .select("payload")
+                .select("payload, updated_at")
                 .eq("id", CRM_STATE_ROW_ID)
                 .maybeSingle();
 
-            if (!error && data?.payload && typeof data.payload === "object") {
-                const remote = data.payload;
-                if (remote.settings) state.settings = { ...state.settings, ...remote.settings };
-                if (remote.appearance) state.appearance = { ...state.appearance, ...remote.appearance };
-                if (Array.isArray(remote.customers)) state.customers = remote.customers;
-                if (Array.isArray(remote.tasks)) state.tasks = remote.tasks;
-                if (Array.isArray(remote.emails)) state.emails = remote.emails;
-                if (Array.isArray(remote.notes)) state.notes = remote.notes;
-                if (Array.isArray(remote.chats)) state.chats = pruneExpiredChats(remote.chats);
+            if (error) {
+                setSyncBadge("⚠️ Lỗi tải DB", "warn");
+                showToast(`Lỗi đọc crm_state: ${error.message}`);
+                return;
             }
-            await loadProfilesFromSupabase();
-            updateHeaderSyncBadge(error ? "error" : "synced");
+            if (data?.payload && typeof data.payload === "object") {
+                const fb = createDefaultState();
+                const p = data.payload;
+                state.settings = { ...fb.settings, ...(p.settings || {}) };
+                state.appearance = { ...fb.appearance, ...(p.appearance || {}) };
+                if (Array.isArray(p.customers)) state.customers = p.customers;
+                if (Array.isArray(p.tasks)) state.tasks = p.tasks;
+                if (Array.isArray(p.emails)) state.emails = p.emails;
+                if (Array.isArray(p.notes)) state.notes = p.notes;
+                if (Array.isArray(p.chats)) state.chats = pruneExpiredChats(p.chats);
+                saveState(false);
+            }
+            setSyncBadge("☁️ Đã đồng bộ Supabase", "ok");
         }
 
-        function schedulePushCrmStateToSupabase() {
-            if (!_supabaseProfile || _supabaseProfile.status !== "approved") return;
-            clearTimeout(_supabaseSyncTimer);
-            _supabaseSyncTimer = setTimeout(async () => {
-                const payload = {
-                    settings: state.settings,
-                    appearance: state.appearance,
-                    customers: state.customers,
-                    tasks: state.tasks,
-                    emails: state.emails,
-                    notes: state.notes,
-                    chats: pruneExpiredChats(state.chats)
-                };
-                const { error } = await sb
-                    .from("crm_state")
-                    .upsert({
-                        id: CRM_STATE_ROW_ID,
-                        payload,
-                        updated_at: new Date().toISOString()
-                    });
-                updateHeaderSyncBadge(error ? "error" : "synced");
-            }, 350);
+        async function saveCrmStateToSupabase(silent = false) {
+            if (!_supabaseSession?.access_token || _supabaseProfile?.status !== "approved") {
+                if (!silent) showToast("Chưa có phiên đăng nhập hợp lệ.");
+                return;
+            }
+            setSyncBadge("⏳ Đang lưu...", "busy");
+            const payload = buildCrmPayloadSnapshot();
+            const { error } = await supabaseClient
+                .from("crm_state")
+                .upsert({ id: CRM_STATE_ROW_ID, payload }, { onConflict: "id" });
+
+            if (error) {
+                setSyncBadge("⚠️ Lỗi lưu DB", "warn");
+                if (!silent) showToast(`Lỗi ghi crm_state: ${error.message}`);
+                return;
+            }
+            setSyncBadge("☁️ Đã đồng bộ Supabase", "ok");
+            if (!silent) showToast("Đã lưu dữ liệu lên Supabase.");
         }
 
-        function syncChatsFromRemote(incomingChats) {
-            if (!Array.isArray(incomingChats)) return;
-            state.chats = pruneExpiredChats(incomingChats);
-            renderChatDock();
-            if (state.activeRoute === "chat") render();
+        async function fetchApprovedProfile(userId) {
+            if (!userId) return null;
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            if (!sessionData?.session?.access_token) return null;
+
+            const { data, error } = await supabaseClient
+                .from("profiles")
+                .select("id, email, full_name, role, status")
+                .eq("id", userId)
+                .maybeSingle();
+
+            if (error || !data) return null;
+            return data;
         }
+
+        async function loadProfilesForAdmin() {
+            if (!isAdminAccount() || !_supabaseSession?.access_token) return;
+            const { data, error } = await supabaseClient
+                .from("profiles")
+                .select("id, email, full_name, role, status")
+                .order("created_at", { ascending: false });
+
+            if (!error && Array.isArray(data)) {
+                state.accounts = data.map((p) => ({
+                    id: p.id,
+                    name: p.full_name || p.email,
+                    email: (p.email || "").toLowerCase(),
+                    role: p.role || "sale",
+                    approved: p.status === "approved",
+                    status: p.status || "pending"
+                }));
+            }
+        }
+
         if (_chatBroadcastChannel) {
             _chatBroadcastChannel.onmessage = (event) => {
                 if (event?.data?.type === "CHAT_UPDATED" && Array.isArray(event.data.chats)) {
-                    syncChatsFromRemote(event.data.chats);
+                    state.chats = pruneExpiredChats(event.data.chats);
+                    renderChatDock();
+                    if (state.activeRoute === "chat") render();
                 }
             };
         }
 
         function getEffectiveAppearance() {
             const base = createDefaultState().appearance;
-            const saved = state.appearance || {};
-            return { ...base, ...saved, ...(_appearanceDraft || {}) };
+            return { ...base, ...(state.appearance || {}), ...(_appearanceDraft || {}) };
         }
 
         function applyGlobalAppearance() {
@@ -665,11 +712,7 @@
             if (state.activeRoute === "chat") render();
         }
 
-        function clearChatReply() {
-            _chatReplyTo = null;
-            renderChatDock();
-            if (state.activeRoute === "chat") render();
-        }
+        function clearChatReply() { _chatReplyTo = null; renderChatDock(); if (state.activeRoute === "chat") render(); }
 
         function handleChatFileUpload(event, source = "dock") {
             const file = event?.target?.files?.[0];
@@ -677,9 +720,7 @@
             if (file.size > 2.5 * 1024 * 1024) { showToast("Tệp tối đa 2.5MB để lưu ổn định trên CRM."); return; }
             const reader = new FileReader();
             reader.onload = () => {
-                const dataUrl = String(reader.result || "");
-                const isImage = file.type.startsWith("image/");
-                const att = { name: file.name, size: file.size, type: file.type || "application/octet-stream", isImage, dataUrl };
+                const att = { name: file.name, size: file.size, type: file.type || "application/octet-stream", isImage: file.type.startsWith("image/"), dataUrl: String(reader.result || "") };
                 if (source === "dock") _chatPendingAttachment.dock = att;
                 else _chatPendingAttachment.page = att;
                 renderChatDock();
@@ -715,8 +756,7 @@
                     <div class="mt-1 flex justify-end">
                         <button type="button" class="text-[10px] underline opacity-80 hover:opacity-100 cursor-pointer" onclick="setChatReply('${escapeHtml(String(m.id))}')">${isCompact ? "Phản hồi" : "↩ Phản hồi"}</button>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
         function renderChatDock() {
@@ -726,7 +766,6 @@
             const visibleAll = getVisibleChatsForAccount(acc);
             const badge = document.getElementById("chatFabCount");
             if (badge) badge.textContent = String(visibleAll.length);
-
             const filtered = visibleAll.filter((m) => {
                 if (_chatTargetEmail === "ALL") return !m.isPrivate || String(m.recipientEmail || "").toLowerCase() === "all";
                 const target = String(_chatTargetEmail).toLowerCase();
@@ -735,21 +774,18 @@
                 const myEmail = String(acc.email || "").toLowerCase();
                 return m.isPrivate && ((sender === myEmail && recipient === target) || (sender === target && recipient === myEmail));
             });
-
             const box = document.getElementById("drawerChatMessages");
             if (box) {
                 box.innerHTML = filtered.slice(-40).map((m) => renderChatMessageBubble(m, acc, true)).join("")
                     || `<div class="text-center text-[#5e6e65] py-8">${_chatTargetEmail === "ALL" ? "Chưa có tin nhắn chung trong 3 tháng qua." : "Chưa có tin nhắn riêng với tài khoản này."}</div>`;
                 box.scrollTop = box.scrollHeight;
             }
-
             const attBox = document.getElementById("dockAttachmentPreview");
             const attName = document.getElementById("dockAttachmentName");
             if (attBox && attName) {
                 if (_chatPendingAttachment.dock) { attBox.classList.remove("hidden"); attName.textContent = `📎 ${_chatPendingAttachment.dock.name}`; }
                 else { attBox.classList.add("hidden"); attName.textContent = ""; }
             }
-
             const replyBanner = document.getElementById("dockReplyBanner");
             const replyText = document.getElementById("dockReplyText");
             if (replyBanner && replyText) {
@@ -765,7 +801,6 @@
             const text = (input?.value || "").trim();
             const att = source === "drawer" ? _chatPendingAttachment.dock : _chatPendingAttachment.page;
             if (!text && !att) return;
-
             const isPrivate = _chatTargetEmail && _chatTargetEmail !== "ALL";
             const nowMs = Date.now();
             state.chats = pruneExpiredChats(state.chats);
@@ -785,8 +820,7 @@
             if (source === "drawer") _chatPendingAttachment.dock = null;
             else _chatPendingAttachment.page = null;
             _chatReplyTo = null;
-            saveState();
-            if (_chatBroadcastChannel) _chatBroadcastChannel.postMessage({ type: "CHAT_UPDATED", chats: state.chats });
+            saveState(true);
             renderChatDock();
             if (state.activeRoute === "chat") render();
         }
@@ -802,9 +836,8 @@
             _customerSearchQuery = ""; _customerFilterState = "ALL"; _customerFilterPurpose = "ALL"; _customerQuickFilter = "all";
             _highlightedCustomerId = String(target.id);
             state.activeRoute = "customers";
-            render();
-            openEditCustomerForm(target.id);
-            setTimeout(() => { const row = document.getElementById(`custRow_${target.id}`); if (row) row.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
+            render(); openEditCustomerForm(target.id);
+            setTimeout(() => document.getElementById(`custRow_${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
             setTimeout(() => { _highlightedCustomerId = null; }, 2600);
             showToast(`Đã mở hồ sơ liên quan: ${target.name}`);
         }
@@ -816,7 +849,7 @@
             const currentId = _editingCustomerId !== null ? String(_editingCustomerId) : null;
             const selectedObjs = _formRelatedCustomerIds.map((id) => state.customers.find((c) => String(c.id) === String(id))).filter(Boolean);
             chipsBox.innerHTML = selectedObjs.length
-                ? selectedObjs.map((rel) => `<span class="family-tag-chip"><button type="button" class="hover:underline cursor-pointer" onclick="jumpToRelatedCustomerProfile('${escapeHtml(String(rel.id))}')" title="Click để mở hồ sơ ${escapeHtml(rel.name)}">👨‍👩‍👧 ${escapeHtml(rel.name)}</button><button type="button" class="ml-1 text-red-600 font-extrabold cursor-pointer" onclick="removeRelatedTagFromForm('${escapeHtml(String(rel.id))}')" title="Gỡ liên kết">✕</button></span>`).join("")
+                ? selectedObjs.map((rel) => `<span class="family-tag-chip"><button type="button" class="hover:underline cursor-pointer" onclick="jumpToRelatedCustomerProfile('${escapeHtml(String(rel.id))}')">👨‍👩‍👧 ${escapeHtml(rel.name)}</button><button type="button" class="ml-1 text-red-600 font-extrabold cursor-pointer" onclick="removeRelatedTagFromForm('${escapeHtml(String(rel.id))}')">✕</button></span>`).join("")
                 : `<span class="text-[11px] text-[#5e6e65]">Chưa gắn thẻ người thân / khách hàng liên quan.</span>`;
             const candidates = state.customers.filter((c) => String(c.id) !== currentId && !_formRelatedCustomerIds.includes(String(c.id)));
             selectEl.innerHTML = `<option value="">-- Chọn khách hàng cùng gia đình --</option>` + candidates.map((c) => `<option value="${escapeHtml(String(c.id))}">${escapeHtml(c.name)}${c.cellPhone ? ` · ${escapeHtml(c.cellPhone)}` : ""}${c.state ? ` (${escapeHtml(c.state)})` : ""}</option>`).join("");
@@ -824,8 +857,7 @@
 
         function addRelatedTagToForm() {
             const pickedId = String(document.getElementById("qcRelatedSelect")?.value || "").trim();
-            if (!pickedId) return;
-            if (!_formRelatedCustomerIds.includes(pickedId)) _formRelatedCustomerIds.push(pickedId);
+            if (pickedId && !_formRelatedCustomerIds.includes(pickedId)) _formRelatedCustomerIds.push(pickedId);
             renderFormRelatedTagsUI();
         }
 
@@ -886,7 +918,39 @@
             t.detail = (document.getElementById("taskDetailBodyInput")?.value || "").trim();
             t.dueDate = (document.getElementById("taskDetailDueInput")?.value || "").trim();
             t.customerEmail = (document.getElementById("taskDetailEmailInput")?.value || "").trim();
-            saveState(); closeTaskDetailModal(); render(); showToast("Đã lưu chi tiết task.");
+            saveState(true); closeTaskDetailModal(); render(); showToast("Đã lưu chi tiết task.");
+        }
+
+        function openChangePasswordModal() {
+            const form = document.getElementById("changePasswordForm");
+            const msg = document.getElementById("changePasswordMsg");
+            if (form) form.reset();
+            if (msg) msg.textContent = "";
+            document.getElementById("changePasswordModal")?.classList.add("open");
+        }
+        function closeChangePasswordModal() { document.getElementById("changePasswordModal")?.classList.remove("open"); }
+
+        async function submitChangePasswordModal(e) {
+            e.preventDefault();
+            const pw = document.getElementById("newPasswordInput")?.value || "";
+            const cpw = document.getElementById("confirmPasswordInput")?.value || "";
+            const msg = document.getElementById("changePasswordMsg");
+            const btn = document.getElementById("submitChangePasswordBtn");
+            if (pw.length < 6) { if (msg) msg.textContent = "Mật khẩu mới cần tối thiểu 6 ký tự."; return; }
+            if (pw !== cpw) { if (msg) msg.textContent = "Mật khẩu nhập lại không khớp."; return; }
+
+            const { data: sessionData } = await supabaseClient.auth.getSession();
+            if (!sessionData?.session) { if (msg) msg.textContent = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."; return; }
+
+            if (btn) btn.disabled = true;
+            if (msg) msg.textContent = "Đang cập nhật mật khẩu...";
+            const { error } = await supabaseClient.auth.updateUser({ password: pw });
+            if (btn) btn.disabled = false;
+
+            if (error) { if (msg) msg.textContent = `Lỗi: ${error.message}`; return; }
+            if (msg) msg.textContent = "Đổi mật khẩu thành công.";
+            showToast("Đã đổi mật khẩu Supabase Auth.");
+            setTimeout(() => closeChangePasswordModal(), 700);
         }
 
         function setAuthGateMode(mode) {
@@ -906,16 +970,131 @@
         }
         function toggleAuthGateMode() { setAuthGateMode(_authGateMode === "login" ? "register" : "login"); }
         function getCurrentAccount() {
-            if (!_supabaseProfile || _supabaseProfile.status !== "approved") return null;
+            if (!_supabaseProfile) return null;
             return {
                 id: _supabaseProfile.id,
                 name: _supabaseProfile.full_name || _supabaseProfile.email,
                 email: String(_supabaseProfile.email || "").toLowerCase(),
                 role: _supabaseProfile.role || "sale",
-                approved: true
+                approved: _supabaseProfile.status === "approved",
+                status: _supabaseProfile.status || "pending"
             };
         }
         function isAdminAccount() { return getCurrentAccount()?.role === "admin"; }
+
+        function setGateNotice(msg, tone = "info") {
+            const box = document.getElementById("gateNoticeBox"); if (!box) return;
+            if (!msg) { box.className = "hidden"; box.textContent = ""; return; }
+            const tones = { error: "bg-red-50 text-red-700 border-red-200", success: "bg-emerald-50 text-emerald-800 border-emerald-200", info: "bg-sky-50 text-sky-800 border-sky-200" };
+            box.className = `rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${tones[tone] || tones.info}`; box.textContent = msg;
+        }
+
+        async function handleAuthGateSubmit() {
+            const email = (document.getElementById("gateEmailInput")?.value || "").trim().toLowerCase();
+            const pass = (document.getElementById("gatePasswordInput")?.value || "").trim();
+            const name = (document.getElementById("gateNameInput")?.value || "").trim();
+            const btn = document.getElementById("gateSubmitBtn");
+            if (!email || !pass) { setGateNotice("Vui lòng nhập đầy đủ Email và Mật khẩu.", "error"); return; }
+            if (btn) btn.disabled = true;
+            try {
+                if (_authGateMode === "register") {
+                    if (!name) { setGateNotice("Vui lòng nhập Họ và tên nhân viên.", "error"); return; }
+                    const { error } = await supabaseClient.auth.signUp({
+                        email,
+                        password: pass,
+                        options: { data: { full_name: name }, emailRedirectTo: window.location.origin }
+                    });
+                    if (error) { setGateNotice(`Đăng ký thất bại: ${error.message}`, "error"); return; }
+                    setGateNotice("Đã gửi yêu cầu đăng ký! Vui lòng xác nhận email (nếu có) và chờ Admin cấp phép.", "success");
+                    return;
+                }
+
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+                if (error || !data?.session) {
+                    setGateNotice(error?.message === "Invalid login credentials" ? "Email hoặc mật khẩu không chính xác." : (error?.message || "Không thể đăng nhập."), "error");
+                    return;
+                }
+                await bootstrapAuth(data.session);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function sendResetPasswordEmailFromGate() {
+            const email = (document.getElementById("gateEmailInput")?.value || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+            setGateNotice(error ? `Lỗi gửi mail: ${error.message}` : `Đã gửi liên kết đặt lại mật khẩu tới ${email}.`, error ? "error" : "success");
+        }
+
+        async function bootstrapAuth(sessionOverride = null) {
+            if (_isBootstrappingAuth) return;
+            _isBootstrappingAuth = true;
+            try {
+                let session = sessionOverride;
+                if (!session) {
+                    const { data } = await supabaseClient.auth.getSession();
+                    session = data?.session ?? null;
+                }
+                if (!session?.user?.id || !session?.access_token) {
+                    _supabaseSession = null;
+                    _supabaseProfile = null;
+                    syncShellVisibility();
+                    return;
+                }
+
+                const profile = await fetchApprovedProfile(session.user.id);
+                if (!profile || profile.status !== "approved") {
+                    _supabaseSession = null;
+                    _supabaseProfile = null;
+                    await supabaseClient.auth.signOut();
+                    syncShellVisibility();
+                    setGateNotice(!profile ? "Không tìm thấy hồ sơ tài khoản trên hệ thống." : `Tài khoản đang ở trạng thái ${profile.status}.`, "error");
+                    return;
+                }
+
+                _supabaseSession = session;
+                _supabaseProfile = profile;
+                state.currentUser = { email: profile.email, name: profile.full_name || profile.email, role: profile.role };
+                await loadCrmStateFromSupabase();
+                if (profile.role === "admin") await loadProfilesForAdmin();
+                syncShellVisibility();
+            } finally {
+                _isBootstrappingAuth = false;
+            }
+        }
+
+        async function logoutToGate() {
+            _gmailAccessToken = ""; _gmailTokenExpiresAt = 0; _gmailConnectedEmail = "";
+            _chatReplyTo = null; _chatPendingAttachment = { dock: null, page: null };
+            _supabaseSession = null; _supabaseProfile = null; state.currentUser = null;
+            await supabaseClient.auth.signOut();
+            syncShellVisibility();
+        }
+
+        function toggleSidebar() { state.sidebarCollapsed = !state.sidebarCollapsed; syncShellVisibility(); }
+        function navigateTo(r) { state.activeRoute = r; render(); }
+
+        function syncShellVisibility() {
+            applyGlobalAppearance();
+            const acc = getCurrentAccount();
+            document.getElementById("authGateScreen")?.classList.toggle("hidden", Boolean(acc));
+            document.getElementById("crmWorkspaceShell")?.classList.toggle("hidden", !acc);
+            const emailInput = document.getElementById("gateEmailInput");
+            if (!acc && emailInput && !emailInput.value) emailInput.value = DEFAULT_ADMIN_EMAIL;
+            if (!acc) return;
+
+            state.chats = pruneExpiredChats(state.chats);
+            document.getElementById("mainSidebar")?.classList.toggle("collapsed", Boolean(state.sidebarCollapsed));
+            document.getElementById("sidebarAccountName").textContent = acc.name;
+            document.getElementById("sidebarAccountRole").textContent = acc.role === "admin" ? "Admin" : "Sale";
+            const navSales = document.getElementById("navSalesBtn");
+            if (navSales) navSales.style.display = acc.role === "admin" ? "flex" : "none";
+            document.getElementById("internalChatDrawer")?.classList.toggle("open", Boolean(_chatDrawerOpen));
+            restoreGmailSessionForCurrentAccount();
+            renderChatDock();
+            render();
+        }
+
         function getGmailClientId() { try { return (localStorage.getItem(GMAIL_CLIENT_ID_STORAGE_KEY) || state.settings?.gmailClientId || "").trim(); } catch (_) { return (state.settings?.gmailClientId || "").trim(); } }
         function setGmailClientId(id) { const clean = String(id || "").trim(); try { if (clean) localStorage.setItem(GMAIL_CLIENT_ID_STORAGE_KEY, clean); else localStorage.removeItem(GMAIL_CLIENT_ID_STORAGE_KEY); } catch (_) {} }
         function hasValidGmailToken() { return Boolean(_gmailAccessToken && Date.now() < _gmailTokenExpiresAt - 15000); }
@@ -955,7 +1134,7 @@
                         state.gmailSession = { connected: true, email: profileEmail, connectedAt: rec.connectedAt };
                         try { localStorage.setItem(GMAIL_OAUTH_STORAGE_KEY, JSON.stringify(state.gmailSession)); } catch (_) {}
                         if (acc?.email) saveGmailSessionForAccount(acc.email, rec);
-                        saveState(); updateGmailOauthStatusUI(); resolve({ accessToken: _gmailAccessToken, email: profileEmail });
+                        saveState(false); updateGmailOauthStatusUI(); resolve({ accessToken: _gmailAccessToken, email: profileEmail });
                     }
                 });
                 tokenClient.requestAccessToken({ prompt: promptMode });
@@ -964,7 +1143,7 @@
         async function connectGmailOAuthToken(overrideClientId = "") {
             try {
                 const cleaned = String(overrideClientId || "").trim();
-                if (cleaned) { setGmailClientId(cleaned); state.settings = { ...(state.settings || {}), gmailClientId: cleaned }; saveState(); }
+                if (cleaned) { setGmailClientId(cleaned); state.settings = { ...(state.settings || {}), gmailClientId: cleaned }; saveState(true); }
                 const info = await requestGmailAccessToken("select_account");
                 showToast(`Đã kết nối Gmail: ${info.email || "thành công"}.`); render();
             } catch (err) { showToast(`Kết nối Gmail thất bại: ${err?.message || "lỗi"}`); }
@@ -976,107 +1155,24 @@
             state.gmailSession = { connected: false, email: "", connectedAt: "" };
             try { localStorage.removeItem(GMAIL_OAUTH_STORAGE_KEY); } catch (_) {}
             if (acc?.email) saveGmailSessionForAccount(acc.email, null);
-            saveState(); updateGmailOauthStatusUI(); render(); showToast("Đã ngắt kết nối Gmail OAuth.");
+            saveState(false); updateGmailOauthStatusUI(); render(); showToast("Đã ngắt kết nối Gmail OAuth.");
         }
         async function saveAndConnectGmailAccount() {
             const emailInput = (document.getElementById("gmailDirectEmailInput")?.value || "").trim().toLowerCase();
             const clientIdInput = (document.getElementById("gmailDirectClientIdInput")?.value || "").trim();
             _gmailDirectEmailDraft = emailInput;
-            if (clientIdInput) { setGmailClientId(clientIdInput); state.settings = { ...(state.settings || {}), gmailClientId: clientIdInput }; saveState(); }
+            if (clientIdInput) { setGmailClientId(clientIdInput); state.settings = { ...(state.settings || {}), gmailClientId: clientIdInput }; saveState(true); }
             if (!getGmailClientId()) { showToast("Vui lòng nhập Google OAuth Client ID."); return; }
             try { const info = await requestGmailAccessToken("select_account"); showToast(`Đã tích hợp Gmail ${info.email} vào CRM.`); render(); } catch (err) { showToast(`Đăng nhập Gmail thất bại: ${err?.message || "lỗi"}`); }
         }
+
         function escapeHtml(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
         function showToast(msg) { const box = document.getElementById("toastContainer"); if (!box) return; const el = document.createElement("div"); el.className = "toast-item"; el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3400); }
-
-        function saveState() {
-            try {
-                state.chats = pruneExpiredChats(state.chats);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                if (_chatBroadcastChannel) _chatBroadcastChannel.postMessage({ type: "CHAT_UPDATED", chats: state.chats });
-            } catch (_) {}
-            schedulePushCrmStateToSupabase();
-        }
-
-        function setGateNotice(msg, tone = "info") {
-            const box = document.getElementById("gateNoticeBox"); if (!box) return;
-            if (!msg) { box.className = "hidden"; box.textContent = ""; return; }
-            const tones = { error: "bg-red-50 text-red-700 border-red-200", success: "bg-emerald-50 text-emerald-800 border-emerald-200", info: "bg-sky-50 text-sky-800 border-sky-200" };
-            box.className = `rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${tones[tone] || tones.info}`; box.textContent = msg;
-        }
-
-        async function handleAuthGateSubmit() {
-            const email = (document.getElementById("gateEmailInput")?.value || "").trim().toLowerCase();
-            const pass = (document.getElementById("gatePasswordInput")?.value || "").trim();
-            const name = (document.getElementById("gateNameInput")?.value || "").trim();
-            if (!email || !pass) { setGateNotice("Vui lòng nhập đầy đủ Email và Mật khẩu.", "error"); return; }
-
-            if (_authGateMode === "register") {
-                if (!name) { setGateNotice("Vui lòng nhập Họ và tên nhân viên.", "error"); return; }
-                const { error } = await sb.auth.signUp({
-                    email,
-                    password: pass,
-                    options: { data: { full_name: name } }
-                });
-                if (error) { setGateNotice(error.message || "Đăng ký thất bại.", "error"); return; }
-                setGateNotice("Đã gửi yêu cầu đăng ký! Vui lòng chờ Admin duyệt tài khoản.", "success");
-                return;
-            }
-
-            setGateNotice("Đang xác thực với Supabase...", "info");
-            const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-            if (error || !data?.user) {
-                setGateNotice("Email hoặc mật khẩu không chính xác.", "error");
-                return;
-            }
-
-            const check = await fetchApprovedProfile(data.user.id);
-            if (!check.ok) {
-                await sb.auth.signOut();
-                _supabaseProfile = null;
-                setGateNotice(check.message, "error");
-                return;
-            }
-
-            _supabaseProfile = check.profile;
-            state.currentUser = getCurrentAccount();
-            await loadCrmStateFromSupabase();
-            syncShellVisibility();
-            showToast(`Xin chào ${_supabaseProfile.full_name || _supabaseProfile.email}!`);
-        }
-
-        async function logoutToGate() {
-            await sb.auth.signOut();
-            _supabaseProfile = null;
-            _gmailAccessToken = ""; _gmailTokenExpiresAt = 0; _gmailConnectedEmail = "";
-            _chatReplyTo = null; _chatPendingAttachment = { dock: null, page: null };
-            state.currentUser = null;
-            syncShellVisibility();
-        }
-
-        function toggleSidebar() { state.sidebarCollapsed = !state.sidebarCollapsed; syncShellVisibility(); }
-        function navigateTo(r) { state.activeRoute = r; render(); }
-        function syncShellVisibility() {
-            applyGlobalAppearance();
-            const acc = getCurrentAccount();
-            document.getElementById("authGateScreen")?.classList.toggle("hidden", Boolean(acc));
-            document.getElementById("crmWorkspaceShell")?.classList.toggle("hidden", !acc);
-            if (!acc) return;
-            state.chats = pruneExpiredChats(state.chats);
-            document.getElementById("mainSidebar")?.classList.toggle("collapsed", Boolean(state.sidebarCollapsed));
-            document.getElementById("sidebarAccountName").textContent = acc.name;
-            document.getElementById("sidebarAccountRole").textContent = acc.role === "admin" ? "Admin" : "Sale";
-            const navSales = document.getElementById("navSalesBtn");
-            if (navSales) navSales.style.display = acc.role === "admin" ? "flex" : "none";
-            document.getElementById("internalChatDrawer")?.classList.toggle("open", Boolean(_chatDrawerOpen));
-            restoreGmailSessionForCurrentAccount(); renderChatDock(); render();
-        }
 
         function getCustomerNameByEmail(email) {
             const key = String(email || "").trim().toLowerCase();
             if (!key) return "";
-            const found = (state.customers || []).find((c) => (c.email || "").trim().toLowerCase() === key);
-            return found?.name || "";
+            return (state.customers || []).find((c) => (c.email || "").trim().toLowerCase() === key)?.name || "";
         }
 
         function assignCustomerToNote(noteId, email) {
@@ -1084,27 +1180,24 @@
             if (!n) return;
             n.customerEmail = String(email || "").trim();
             n.updatedAt = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-            saveState(); render();
+            saveState(true); render();
             showToast(n.customerEmail ? `Đã gán note cho ${getCustomerNameByEmail(n.customerEmail) || n.customerEmail}.` : "Đã chuyển về Note chung.");
         }
 
         async function handleAccountActionByEmail(action, email) {
             if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền thao tác tài khoản."); return; }
             const targetEmail = String(email || "").trim().toLowerCase();
-            const acc = state.accounts.find((a) => String(a.email || "").toLowerCase() === targetEmail);
-            if (!acc || acc.role === "admin") { showToast("Không thể thay đổi tài khoản Admin."); return; }
+            if (!targetEmail || targetEmail === DEFAULT_ADMIN_EMAIL.toLowerCase()) { showToast("Không thể thay đổi quyền của Admin chính."); return; }
+            const acc = state.accounts.find((a) => String(a.email || "").trim().toLowerCase() === targetEmail);
+            if (!acc) { showToast("Không tìm thấy tài khoản."); return; }
 
             if (action === "toggle") {
                 const nextStatus = acc.approved ? "suspended" : "approved";
-                const { error } = await sb.from("profiles").update({ status: nextStatus }).eq("id", acc.id);
-                if (error) { showToast(`Lỗi cập nhật quyền: ${error.message}`); return; }
-                await loadProfilesFromSupabase();
+                const { error } = await supabaseClient.from("profiles").update({ status: nextStatus }).eq("id", acc.id);
+                if (error) { showToast(`Lỗi cập nhật: ${error.message}`); return; }
+                await loadProfilesForAdmin();
                 render();
                 showToast(nextStatus === "approved" ? `Đã cấp phép cho ${acc.email}.` : `Đã khóa quyền của ${acc.email}.`);
-                return;
-            }
-            if (action === "delete") {
-                showToast("Để xóa vĩnh viễn tài khoản, hãy xóa trong Supabase Authentication → Users.");
             }
         }
 
@@ -1131,7 +1224,7 @@
                     <div class="card p-5 space-y-4 text-xs">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                             <div>
-                                <div class="text-sm font-extrabold text-[#143829] flex items-center gap-2">Kênh Chat nội bộ NAgency <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200">● Cập nhật tức thì</span></div>
+                                <div class="text-sm font-extrabold text-[#143829] flex items-center gap-2">Kênh Chat nội bộ NAgency <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200">● Supabase Sync</span></div>
                                 <div class="text-[11px] text-[#5e6e65]">Lịch sử lưu trong 3 tháng &amp; tự xóa sau 3 tháng. Tin nhắn riêng chỉ người gửi &amp; người nhận xem được.</div>
                             </div>
                             <select id="pageChatTargetSelect" class="field-select max-w-[260px]" onchange="_chatTargetEmail=this.value;renderChatDock();render();"></select>
@@ -1163,17 +1256,14 @@
                 const openTasks = state.tasks.filter((t) => !t.done).length;
                 const overdueTasks = state.tasks.filter((t) => !t.done && t.dueDate && t.dueDate < today).length;
                 const totalEmails = state.emails.length;
-
                 const noteQuery = _noteNameSearchQuery.trim().toLowerCase();
                 const matchingCustomersForNote = (state.customers || []).filter((c) => !noteQuery || `${c.name || ""} ${c.email || ""} ${c.state || ""}`.toLowerCase().includes(noteQuery));
                 const filteredNotes = (state.notes || []).filter((n) => {
                     const email = (n.customerEmail || "").trim().toLowerCase();
                     if (_noteFilterCustomerEmail !== "ALL" && email !== _noteFilterCustomerEmail.toLowerCase()) return false;
                     if (!noteQuery) return true;
-                    const custName = getCustomerNameByEmail(email).toLowerCase();
-                    return `${n.title || ""} ${n.content || ""} ${email} ${custName}`.toLowerCase().includes(noteQuery);
+                    return `${n.title || ""} ${n.content || ""} ${email} ${getCustomerNameByEmail(email).toLowerCase()}`.toLowerCase().includes(noteQuery);
                 });
-
                 area.innerHTML = `
                     ${app.showBanner !== false ? `
                     <div class="holiday-hero-banner px-6 py-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
@@ -1204,7 +1294,10 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                 ${upcomingBdays.map(({ customer: c, diffDays, dateLabel, ageTurning }) => `
                                     <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-center justify-between gap-2">
-                                        <div class="min-w-0"><div class="font-bold text-[#143829] truncate">${escapeHtml(c.name)}</div><div class="text-[11px] text-[#5e6e65]">Sinh nhật: <strong>${dateLabel}</strong> ${ageTurning ? `(${ageTurning} tuổi)` : ""} · ${diffDays === 0 ? `<span class="text-red-600 font-bold">Hôm nay!</span>` : `Còn ${diffDays} ngày`}</div></div>
+                                        <div class="min-w-0">
+                                            <div class="font-bold text-[#143829] truncate">${escapeHtml(c.name)}</div>
+                                            <div class="text-[11px] text-[#5e6e65]">Sinh nhật: <strong>${dateLabel}</strong> ${ageTurning ? `(${ageTurning} tuổi)` : ""} · ${diffDays === 0 ? `<span class="text-red-600 font-bold">Hôm nay!</span>` : `Còn ${diffDays} ngày`}</div>
+                                        </div>
                                         ${c.email ? `<button type="button" class="btn btn-sm shrink-0" onclick="openEmailModal('${escapeHtml(c.email)}','Chúc mừng sinh nhật ${escapeHtml(c.name)} — NAgency','Chúc ${escapeHtml(c.name)} sinh nhật vui vẻ, sức khỏe dồi dào và bình an!')">Chúc</button>` : ""}
                                     </div>`).join("")}
                             </div>` : `<div class="text-[#5e6e65]">Không có khách hàng nào có sinh nhật trong 5 ngày tới.</div>`}
@@ -1221,7 +1314,7 @@
                     </div>
                     <div class="card p-5 space-y-3 text-xs">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div><div class="font-extrabold text-sm text-[#143829]">Sticker Note</div><div class="text-[11px] text-[#5e6e65]">Gán note cho khách hàng để tự động nối vào ghi chú hồ sơ.</div></div>
+                            <div><div class="font-extrabold text-sm text-[#143829]">Sticker Note</div><div class="text-[11px] text-[#5e6e65]">Lọc theo tên khách hàng để tìm nhanh và gán note.</div></div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <input id="noteNameFilterInput" type="text" class="field-input max-w-[190px] py-1.5" value="${escapeHtml(_noteNameSearchQuery)}" placeholder="Lọc theo tên khách..." oninput="_noteNameSearchQuery=this.value;render();" />
                                 <select class="field-select max-w-[210px] py-1.5" onchange="_noteFilterCustomerEmail=this.value;render();">
@@ -1235,8 +1328,12 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                             ${filteredNotes.map((n) => {
                                 const assignedName = getCustomerNameByEmail(n.customerEmail);
-                                return `<div class="rounded-2xl border border-[#e6e2d8] p-3.5 shadow-sm space-y-2" style="background:${escapeHtml(n.color || "#fef9c3")}">
-                                    <div class="flex items-center justify-between gap-2"><input id="noteTitle_${escapeHtml(n.id)}" type="text" class="bg-transparent font-extrabold text-sm text-[#143829] w-full outline-none" value="${escapeHtml(n.title || "")}" placeholder="Tiêu đề note..." /><button type="button" class="text-xs px-1.5 py-0.5 rounded hover:bg-black/10 cursor-pointer" onclick="deleteStickyNote('${escapeHtml(n.id)}')">✕</button></div>
+                                return `
+                                <div class="rounded-2xl border border-[#e6e2d8] p-3.5 shadow-sm space-y-2" style="background:${escapeHtml(n.color || "#fef9c3")}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <input id="noteTitle_${escapeHtml(n.id)}" type="text" class="bg-transparent font-extrabold text-sm text-[#143829] w-full outline-none" value="${escapeHtml(n.title || "")}" placeholder="Tiêu đề note..." />
+                                        <button type="button" class="text-xs px-1.5 py-0.5 rounded hover:bg-black/10 cursor-pointer" onclick="deleteStickyNote('${escapeHtml(n.id)}')">✕</button>
+                                    </div>
                                     ${assignedName ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/80 text-[10px] font-bold text-[#143829] border border-black/10">👤 ${escapeHtml(assignedName)}</div>` : ""}
                                     <textarea id="noteContent_${escapeHtml(n.id)}" rows="4" class="w-full bg-white/70 rounded-xl p-2 text-xs outline-none border border-black/10 resize-y" placeholder="Viết ghi chú...">${escapeHtml(n.content || "")}</textarea>
                                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1363,7 +1460,7 @@
                             <input id="qcPhone" type="text" class="field-input" placeholder="Số điện thoại" />
                             <input id="qcEmail" type="email" class="field-input" placeholder="Email" />
                             <input id="qcState" type="text" class="field-input" placeholder="Bang (VD: CA)" />
-                            <input id="qcDob" type="date" class="field-input" />
+                            <input id="qcDob" type="date" class="field-input" title="Ngày sinh" />
                             <select id="qcPriority" class="field-select"><option value="normal">Ưu tiên thường</option><option value="high">Ưu tiên cao</option></select>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -1374,7 +1471,7 @@
                             <input id="qcPurpose" type="text" class="field-input sm:col-span-3" placeholder="Mục đích (Health Care)" />
                             <input id="qcNextStep" type="date" class="field-input sm:col-span-2" />
                             <select id="qcApproval" class="field-select sm:col-span-2"><option value="pending">Chờ duyệt</option><option value="approved_health_care">Approved Health Care</option><option value="approved_life">Approved Life</option><option value="approved_pc">Approved P&amp;C</option></select>
-                            <input id="qcNote" type="text" class="field-input sm:col-span-5" placeholder="Ghi chú hồ sơ..." />
+                            <input id="qcNote" type="text" class="field-input sm:col-span-5" placeholder="Ghi chú hồ sơ / bước tiếp theo..." />
                         </div>
                         <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 space-y-2">
                             <div class="font-bold text-[#143829]">👨‍👩‍👧 Gắn thẻ khách hàng liên quan (cùng gia đình)</div>
@@ -1401,7 +1498,7 @@
                                             ${c.ssn ? `<div class="text-[10px] text-[#5e6e65] font-normal">🪪 SSN: ${escapeHtml(c.ssn)}</div>` : ""}
                                             ${related.length ? `<div class="flex flex-wrap gap-1 mt-1">${related.map((r) => `<button type="button" class="family-tag-chip" onclick="jumpToRelatedCustomerProfile('${escapeHtml(String(r.id))}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div>` : ""}
                                         </td>
-                                        <td class="py-3 px-3"><div>${escapeHtml(c.email)}</div><div class="text-[11px] text-[#5e6e65]">${escapeHtml(c.cellPhone || "—")}</div>${c.address ? `<div class="text-[10px] text-[#5e6e65] truncate max-w-[200px]">📍 ${escapeHtml(c.address)}</div>` : ""}</td>
+                                        <td class="py-3 px-3"><div>${escapeHtml(c.email)}</div><div class="text-[11px] text-[#5e6e65]">${escapeHtml(c.cellPhone || "—")}</div></td>
                                         <td class="py-3 px-3">${escapeHtml(c.state || "—")}</td>
                                         <td class="py-3 px-3">${escapeHtml(c.purpose || "—")}</td>
                                         ${!_customerCompactView ? `<td class="py-3 px-3"><div class="font-semibold">${escapeHtml(c.nextStepDate || "Chưa đặt lịch")}</div><div class="text-[11px] text-[#5e6e65] truncate max-w-[220px]">${escapeHtml(c.note || "")}</div></td>` : ""}
@@ -1422,33 +1519,28 @@
             }
 
             if (state.activeRoute === "sales") {
-                document.getElementById("headerPageTitle").textContent = "Tài khoản & Phân quyền";
+                document.getElementById("headerPageTitle").textContent = "Tài khoản & Phân quyền (Supabase profiles)";
                 if (!isAdminAccount()) { area.innerHTML = `<div class="card p-5 text-xs">Chỉ Admin mới có quyền quản lý tài khoản &amp; phân quyền.</div>`; return; }
                 area.innerHTML = `
-                    <div class="card p-5 space-y-2 text-xs">
-                        <div class="font-extrabold text-sm text-[#143829]">Quản lý tài khoản Sale (Supabase Profiles)</div>
-                        <div class="text-[#5e6e65]">Tài khoản mới đăng ký qua tab <strong>Đăng ký Sale</strong> sẽ tự động xuất hiện ở đây với trạng thái <strong>Chờ duyệt</strong>. Bấm <strong>Cấp phép</strong> để mở quyền truy cập.</div>
+                    <div class="card p-4 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-bold text-[#143829]">Danh sách tài khoản đồng bộ từ bảng <code>public.profiles</code></div>
+                        <button type="button" class="btn btn-sm" onclick="loadProfilesForAdmin().then(()=>render())">↻ Tải lại profiles</button>
                     </div>
                     <div id="salesAccountsList" class="space-y-2.5 text-xs">
                         ${state.accounts.map((a) => {
                             const emailNorm = String(a.email || "").trim().toLowerCase();
-                            const isOwner = a.role === "admin" || emailNorm === ADMIN_EMAIL.toLowerCase();
+                            const isOwner = a.role === "admin" || emailNorm === DEFAULT_ADMIN_EMAIL.toLowerCase();
                             return `
                                 <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
                                     <div>
                                         <div class="flex items-center gap-2">
                                             <span class="font-extrabold text-sm text-[#143829]">${escapeHtml(a.name)}</span>
                                             <span class="badge ${a.role === "admin" ? "bg-[#143829] text-white" : "bg-sky-100 text-sky-800"}">${a.role === "admin" ? "Admin" : "Sale"}</span>
-                                            <span class="badge ${a.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.approved ? "Đã cấp phép" : "Chờ duyệt"}</span>
+                                            <span class="badge ${a.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.approved ? "approved" : (a.status || "pending")}</span>
                                         </div>
                                         <div class="text-[#5e6e65] mt-0.5">${escapeHtml(a.email)}</div>
                                     </div>
-                                    ${!isOwner ? `
-                                        <div class="flex gap-2">
-                                            <button type="button" class="btn btn-sm" data-acc-action="toggle" data-acc-email="${escapeHtml(emailNorm)}">${a.approved ? "Khóa quyền" : "Cấp phép"}</button>
-                                            <button type="button" class="btn btn-danger btn-sm" data-acc-action="delete" data-acc-email="${escapeHtml(emailNorm)}">Xóa</button>
-                                        </div>
-                                    ` : ""}
+                                    ${!isOwner ? `<button type="button" class="btn btn-sm" data-acc-action="toggle" data-acc-email="${escapeHtml(emailNorm)}">${a.approved ? "Khóa quyền" : "Cấp phép"}</button>` : ""}
                                 </div>`;
                         }).join("")}
                     </div>`;
@@ -1457,8 +1549,7 @@
                     listEl.dataset.bound = "1";
                     listEl.addEventListener("click", (e) => {
                         const btn = e.target.closest("button[data-acc-action]");
-                        if (!btn) return;
-                        handleAccountActionByEmail(btn.dataset.accAction, btn.dataset.accEmail);
+                        if (btn) handleAccountActionByEmail(btn.dataset.accAction, btn.dataset.accEmail);
                     });
                 }
                 return;
@@ -1490,14 +1581,8 @@
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                             <div><label class="block font-bold mb-1">Theme mùa / mùa lễ</label><select class="field-select" onchange="applyThemePresetToDraft(this.value)">${Object.entries(THEME_PRESETS).map(([k, v]) => `<option value="${k}" ${app.themeKey===k?"selected":""}>${v.label}</option>`).join("")}</select></div>
-                            <div><label class="block font-bold mb-1">Font chữ tiếng Việt</label><select class="field-select" onchange="updateAppearanceDraft('fontFamily',this.value)"><option value='"Be Vietnam Pro", "Inter", system-ui, sans-serif' ${app.fontFamily?.includes("Be Vietnam Pro")?"selected":""}>Be Vietnam Pro</option><option value='"Noto Sans", "Be Vietnam Pro", sans-serif' ${app.fontFamily?.includes("Noto Sans")?"selected":""}>Noto Sans</option><option value='"Lexend", "Be Vietnam Pro", sans-serif' ${app.fontFamily?.includes("Lexend")?"selected":""}>Lexend</option><option value='"Roboto", "Be Vietnam Pro", sans-serif' ${app.fontFamily?.includes("Roboto")?"selected":""}>Roboto</option><option value='"Merriweather", Georgia, serif' ${app.fontFamily?.includes("Merriweather")?"selected":""}>Merriweather</option><option value='"Playfair Display", Georgia, serif' ${app.fontFamily?.includes("Playfair Display")?"selected":""}>Playfair Display</option></select></div>
+                            <div><label class="block font-bold mb-1">Font chữ tiếng Việt</label><select class="field-select" onchange="updateAppearanceDraft('fontFamily',this.value)"><option value='"Be Vietnam Pro", "Inter", system-ui, sans-serif'>Be Vietnam Pro</option><option value='"Noto Sans", "Be Vietnam Pro", sans-serif'>Noto Sans</option><option value='"Lexend", "Be Vietnam Pro", sans-serif'>Lexend</option></select></div>
                             <div><label class="block font-bold mb-1">Gói nội dung trang chủ</label><select class="field-select" onchange="applyHolidayPresetToDraft(this.value)">${Object.entries(HOLIDAY_PRESETS).map(([k, v]) => `<option value="${k}" ${app.holidayKey===k?"selected":""}>${v.label}</option>`).join("")}</select></div>
-                        </div>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                            <div><label class="block font-bold mb-1">Màu nền trang</label><input type="color" class="field-input h-10 p-1" value="${escapeHtml(app.bgColor || "#f6f4ef")}" oninput="updateAppearanceDraft('bgColor',this.value,false)" /></div>
-                            <div><label class="block font-bold mb-1">Màu chữ chính</label><input type="color" class="field-input h-10 p-1" value="${escapeHtml(app.textColor || "#1b2a22")}" oninput="updateAppearanceDraft('textColor',this.value,false)" /></div>
-                            <div><label class="block font-bold mb-1">Màu chủ đạo</label><input type="color" class="field-input h-10 p-1" value="${escapeHtml(app.primaryColor || "#143829")}" oninput="updateAppearanceDraft('primaryColor',this.value,false)" /></div>
-                            <div><label class="block font-bold mb-1">Màu nhấn</label><input type="color" class="field-input h-10 p-1" value="${escapeHtml(app.accentColor || "#c95b28")}" oninput="updateAppearanceDraft('accentColor',this.value,false)" /></div>
                         </div>
                     </div>`;
                 return;
@@ -1522,8 +1607,8 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div><label class="block font-bold mb-1">Email Gmail muốn tích hợp</label><input id="gmailDirectEmailInput" type="email" class="field-input bg-white" placeholder="VD: sale.nagency@gmail.com" value="${escapeHtml(_gmailDirectEmailDraft || connectedEmail || acc.email)}" /></div>
-                            <div><label class="block font-bold mb-1">Google OAuth Client ID</label><input id="gmailDirectClientIdInput" type="text" class="field-input bg-white" placeholder="xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}" /></div>
+                            <div><label class="block font-bold mb-1">Email Gmail muốn tích hợp</label><input id="gmailDirectEmailInput" type="email" class="field-input bg-white" value="${escapeHtml(_gmailDirectEmailDraft || connectedEmail || acc.email)}" /></div>
+                            <div><label class="block font-bold mb-1">Google OAuth Client ID</label><input id="gmailDirectClientIdInput" type="text" class="field-input bg-white" value="${escapeHtml(clientId)}" /></div>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
@@ -1537,98 +1622,71 @@
                 </div>`;
         }
 
-        function openQuickCustomerForm() {
-            _editingCustomerId = null; _formRelatedCustomerIds = [];
-            document.getElementById("quickCustomerBox")?.classList.remove("hidden");
-            const titleEl = document.getElementById("qcFormTitle"); if (titleEl) titleEl.textContent = "Thêm khách hàng mới";
-            ["qcName", "qcPhone", "qcEmail", "qcState", "qcDob", "qcSsn", "qcAddress", "qcPurpose", "qcNote"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
-            if (document.getElementById("qcPriority")) document.getElementById("qcPriority").value = "normal";
-            if (document.getElementById("qcNextStep")) document.getElementById("qcNextStep").value = new Date().toISOString().slice(0, 10);
-            if (document.getElementById("qcApproval")) document.getElementById("qcApproval").value = "pending";
-            renderFormRelatedTagsUI(); document.getElementById("qcName")?.focus();
-        }
+        function openQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.remove("hidden"); renderFormRelatedTagsUI(); document.getElementById("qcName")?.focus(); }
         function openEditCustomerForm(id) {
             const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return;
             _editingCustomerId = c.id; _formRelatedCustomerIds = Array.isArray(c.relatedCustomerIds) ? c.relatedCustomerIds.map(String) : [];
             document.getElementById("quickCustomerBox")?.classList.remove("hidden");
-            const titleEl = document.getElementById("qcFormTitle"); if (titleEl) titleEl.textContent = `Chỉnh sửa khách hàng: ${c.name}`;
-            if (document.getElementById("qcName")) document.getElementById("qcName").value = c.name || "";
-            if (document.getElementById("qcPhone")) document.getElementById("qcPhone").value = c.cellPhone || "";
-            if (document.getElementById("qcEmail")) document.getElementById("qcEmail").value = c.email || "";
-            if (document.getElementById("qcState")) document.getElementById("qcState").value = c.state || "";
-            if (document.getElementById("qcDob")) document.getElementById("qcDob").value = c.dob || "";
-            if (document.getElementById("qcSsn")) document.getElementById("qcSsn").value = c.ssn || "";
-            if (document.getElementById("qcAddress")) document.getElementById("qcAddress").value = c.address || "";
-            if (document.getElementById("qcPurpose")) document.getElementById("qcPurpose").value = c.purpose || "";
-            if (document.getElementById("qcPriority")) document.getElementById("qcPriority").value = c.priority || "normal";
-            if (document.getElementById("qcNextStep")) document.getElementById("qcNextStep").value = c.nextStepDate || "";
-            if (document.getElementById("qcApproval")) document.getElementById("qcApproval").value = c.approvalStatus || "pending";
-            if (document.getElementById("qcNote")) document.getElementById("qcNote").value = c.note || "";
-            renderFormRelatedTagsUI(); document.getElementById("qcName")?.focus();
+            document.getElementById("qcFormTitle").textContent = `Chỉnh sửa khách hàng: ${c.name}`;
+            ["qcName","qcPhone","qcEmail","qcState","qcDob","qcSsn","qcAddress","qcPurpose","qcNextStep","qcApproval","qcNote","qcPriority"].forEach((k) => {
+                const el = document.getElementById(k);
+                if (!el) return;
+                const map = { qcName:c.name, qcPhone:c.cellPhone, qcEmail:c.email, qcState:c.state, qcDob:c.dob, qcSsn:c.ssn, qcAddress:c.address, qcPurpose:c.purpose, qcNextStep:c.nextStepDate, qcApproval:c.approvalStatus||"pending", qcNote:c.note, qcPriority:c.priority||"normal" };
+                el.value = map[k] || "";
+            });
+            renderFormRelatedTagsUI();
         }
         function closeQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.add("hidden"); }
         function syncBiDirectionalFamilyLinks(customerId, relatedIds) {
-            const selfId = String(customerId);
-            const targetSet = new Set((relatedIds || []).map(String).filter((x) => x !== selfId));
+            const selfId = String(customerId); const targetSet = new Set((relatedIds || []).map(String).filter((x) => x !== selfId));
             state.customers.forEach((other) => {
                 const otherId = String(other.id); if (otherId === selfId) return;
                 const list = Array.isArray(other.relatedCustomerIds) ? other.relatedCustomerIds.map(String) : [];
-                if (targetSet.has(otherId)) { if (!list.includes(selfId)) other.relatedCustomerIds = [...list, selfId]; }
-                else if (list.includes(selfId)) other.relatedCustomerIds = list.filter((x) => x !== selfId);
+                other.relatedCustomerIds = targetSet.has(otherId) ? (list.includes(selfId) ? list : [...list, selfId]) : list.filter((x) => x !== selfId);
             });
         }
         function saveQuickCustomer() {
             const name = (document.getElementById("qcName")?.value || "").trim();
-            const cellPhone = (document.getElementById("qcPhone")?.value || "").trim();
             const email = (document.getElementById("qcEmail")?.value || "").trim();
-            const stateCode = (document.getElementById("qcState")?.value || "").trim().toUpperCase();
-            const dob = (document.getElementById("qcDob")?.value || "").trim();
-            const ssn = (document.getElementById("qcSsn")?.value || "").trim();
-            const address = (document.getElementById("qcAddress")?.value || "").trim();
-            const purpose = (document.getElementById("qcPurpose")?.value || "").trim() || "Health Care / ACA";
-            const priority = document.getElementById("qcPriority")?.value || "normal";
-            const nextStepDate = (document.getElementById("qcNextStep")?.value || "").trim();
-            const approvalStatus = document.getElementById("qcApproval")?.value || "pending";
-            const note = (document.getElementById("qcNote")?.value || "").trim();
-            const relatedCustomerIds = [..._formRelatedCustomerIds];
             if (!name || !email) { showToast("Vui lòng nhập họ tên và email khách hàng."); return; }
+            const rec = {
+                name, email,
+                cellPhone: (document.getElementById("qcPhone")?.value || "").trim(),
+                state: (document.getElementById("qcState")?.value || "").trim().toUpperCase(),
+                dob: (document.getElementById("qcDob")?.value || "").trim(),
+                ssn: (document.getElementById("qcSsn")?.value || "").trim(),
+                address: (document.getElementById("qcAddress")?.value || "").trim(),
+                purpose: (document.getElementById("qcPurpose")?.value || "").trim() || "Health Care / ACA",
+                priority: document.getElementById("qcPriority")?.value || "normal",
+                nextStepDate: (document.getElementById("qcNextStep")?.value || "").trim(),
+                approvalStatus: document.getElementById("qcApproval")?.value || "pending",
+                note: (document.getElementById("qcNote")?.value || "").trim(),
+                relatedCustomerIds: [..._formRelatedCustomerIds]
+            };
             const acc = getCurrentAccount();
             if (_editingCustomerId !== null) {
                 const idx = state.customers.findIndex((item) => String(item.id) === String(_editingCustomerId));
-                if (idx !== -1) {
-                    const updatedId = state.customers[idx].id;
-                    state.customers[idx] = { ...state.customers[idx], name, cellPhone, email, state: stateCode, dob, ssn, address, relatedCustomerIds, purpose, priority, nextStepDate, approvalStatus, note };
-                    syncBiDirectionalFamilyLinks(updatedId, relatedCustomerIds);
-                    saveState(); closeQuickCustomerForm(); render(); showToast(`Đã cập nhật khách hàng ${name}.`); return;
-                }
+                if (idx !== -1) { state.customers[idx] = { ...state.customers[idx], ...rec }; syncBiDirectionalFamilyLinks(state.customers[idx].id, rec.relatedCustomerIds); }
+            } else {
+                const newId = Date.now();
+                state.customers.unshift({ id: newId, ...rec, ownerName: acc?.name || "Admin", ownerEmail: acc?.email || DEFAULT_ADMIN_EMAIL });
+                syncBiDirectionalFamilyLinks(newId, rec.relatedCustomerIds);
             }
-            const newId = Date.now();
-            state.customers.unshift({ id: newId, name, cellPhone, email, state: stateCode, dob, ssn, address, relatedCustomerIds, purpose, priority, nextStepDate, approvalStatus, note, ownerName: acc?.name || "Admin", ownerEmail: acc?.email || ADMIN_EMAIL });
-            syncBiDirectionalFamilyLinks(newId, relatedCustomerIds);
-            saveState(); closeQuickCustomerForm(); render(); showToast(`Đã thêm khách hàng ${name}.`);
+            saveState(true); closeQuickCustomerForm(); render(); showToast(`Đã lưu khách hàng ${name}.`);
         }
-        function toggleCustomerPriority(id) { const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return; c.priority = c.priority === "high" ? "normal" : "high"; saveState(); render(); }
+        function toggleCustomerPriority(id) { const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return; c.priority = c.priority === "high" ? "normal" : "high"; saveState(true); render(); }
         function saveSettingsFromForm() {
             const agencyName = (document.getElementById("setAgencyNameInput")?.value || "NAgency Insurance").trim();
             const clientId = (document.getElementById("setGmailClientIdInput")?.value || "").trim();
             state.settings = { ...(state.settings || {}), agencyName, gmailClientId: clientId };
-            setGmailClientId(clientId); saveState(); applyGlobalAppearance(); updateGmailOauthStatusUI(); showToast("Đã lưu cài đặt hệ thống.");
+            setGmailClientId(clientId); saveState(true); applyGlobalAppearance(); updateGmailOauthStatusUI(); showToast("Đã lưu cài đặt hệ thống.");
         }
         function updateAppearanceDraft(key, value, rerender = true) { _appearanceDraft = { ...getEffectiveAppearance(), [key]: value }; applyGlobalAppearance(); if (rerender) render(); }
-        function applyThemePresetToDraft(themeKey) {
-            const preset = THEME_PRESETS[themeKey] || THEME_PRESETS.default;
-            _appearanceDraft = { ...getEffectiveAppearance(), themeKey, bgColor: preset.bg, textColor: preset.text, primaryColor: preset.primary, accentColor: preset.accent, bannerBgStart: preset.bannerStart, bannerBgEnd: preset.bannerEnd, bannerTextColor: preset.bannerText };
-            applyGlobalAppearance(); render(); showToast(`Đã áp dụng theme ${preset.label}.`);
-        }
-        function exportCrmBackupJson() {
-            try {
-                const payload = { exportedAt: new Date().toISOString(), settings: state.settings, appearance: state.appearance, customers: state.customers, tasks: state.tasks, emails: state.emails, notes: state.notes, chats: pruneExpiredChats(state.chats) };
-                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a"); a.href = url; a.download = `nagency-crm-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url);
-                showToast("Đã xuất file sao lưu JSON.");
-            } catch (err) { showToast(`Lỗi xuất file: ${err?.message || "không xác định"}`); }
-        }
+        function applyThemePresetToDraft(themeKey) { const p = THEME_PRESETS[themeKey] || THEME_PRESETS.default; _appearanceDraft = { ...getEffectiveAppearance(), themeKey, bgColor: p.bg, textColor: p.text, primaryColor: p.primary, accentColor: p.accent, bannerBgStart: p.bannerStart, bannerBgEnd: p.bannerEnd, bannerTextColor: p.bannerText }; applyGlobalAppearance(); render(); }
+        function applyHolidayPresetToDraft(k) { const p = HOLIDAY_PRESETS[k] || HOLIDAY_PRESETS.christmas; _appearanceDraft = { ...getEffectiveAppearance(), holidayKey: k, badgeText: p.badge, pillText: p.pill, headlineText: p.headline, sublineText: p.subline }; applyGlobalAppearance(); render(); }
+        function saveAppearanceDraft() { state.appearance = { ...getEffectiveAppearance() }; _appearanceDraft = null; saveState(true); applyGlobalAppearance(); render(); showToast("Đã lưu giao diện."); }
+        function resetAppearanceDraft() { _appearanceDraft = createDefaultState().appearance; applyGlobalAppearance(); render(); }
+        function exportCrmBackupJson() { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...buildCrmPayloadSnapshot() }, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `nagency-crm-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url); }
         function importCrmBackupJson(event) {
             const file = event?.target?.files?.[0]; if (!file) return;
             const reader = new FileReader();
@@ -1642,26 +1700,20 @@
                     if (Array.isArray(data.emails)) state.emails = data.emails;
                     if (Array.isArray(data.notes)) state.notes = data.notes;
                     if (Array.isArray(data.chats)) state.chats = pruneExpiredChats(data.chats);
-                    _appearanceDraft = null; saveState(); syncShellVisibility(); showToast("Đã khôi phục dữ liệu từ file JSON.");
+                    _appearanceDraft = null; saveState(true); syncShellVisibility(); showToast("Đã khôi phục dữ liệu từ JSON.");
                 } catch (_) { showToast("File JSON không hợp lệ."); }
             };
             reader.readAsText(file);
         }
-        function clearCompletedTasksBulk() { const before = state.tasks.length; state.tasks = state.tasks.filter((t) => !t.done); const removed = before - state.tasks.length; saveState(); render(); showToast(removed ? `Đã dọn ${removed} task đã hoàn tất.` : "Không có task đã hoàn tất."); }
-        function applyHolidayPresetToDraft(holidayKey) { const preset = HOLIDAY_PRESETS[holidayKey] || HOLIDAY_PRESETS.christmas; _appearanceDraft = { ...getEffectiveAppearance(), holidayKey, badgeText: preset.badge, pillText: preset.pill, headlineText: preset.headline, sublineText: preset.subline }; applyGlobalAppearance(); render(); }
-        function saveAppearanceDraft() { state.appearance = { ...getEffectiveAppearance() }; _appearanceDraft = null; saveState(); applyGlobalAppearance(); render(); showToast("Đã lưu cài đặt giao diện."); }
-        function resetAppearanceDraft() { _appearanceDraft = createDefaultState().appearance; applyGlobalAppearance(); render(); }
-        function toggleTaskDone(id) { const t = state.tasks.find((item) => String(item.id) === String(id)); if (!t) return; t.done = !t.done; saveState(); render(); }
+        function clearCompletedTasksBulk() { state.tasks = state.tasks.filter((t) => !t.done); saveState(true); render(); }
+        function toggleTaskDone(id) { const t = state.tasks.find((item) => String(item.id) === String(id)); if (!t) return; t.done = !t.done; saveState(true); render(); }
         function addTaskItem() {
             const title = (document.getElementById("newTaskTitleInput")?.value || "").trim();
-            const detail = (document.getElementById("newTaskDetailInput")?.value || "").trim();
-            const customerEmail = (document.getElementById("newTaskCustomerInput")?.value || "").trim();
-            const dueDate = (document.getElementById("newTaskDueInput")?.value || "").trim();
-            if (!title) { showToast("Vui lòng nhập nội dung task."); return; }
-            state.tasks.unshift({ id: "task-" + Date.now(), title, detail, customerEmail, dueDate, done: false, ownerEmail: getCurrentAccount()?.email || ADMIN_EMAIL });
-            saveState(); render(); showToast("Đã thêm task việc mới.");
+            if (!title) return;
+            state.tasks.unshift({ id: "task-" + Date.now(), title, detail: (document.getElementById("newTaskDetailInput")?.value || "").trim(), customerEmail: (document.getElementById("newTaskCustomerInput")?.value || "").trim(), dueDate: (document.getElementById("newTaskDueInput")?.value || "").trim(), done: false, ownerEmail: getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL });
+            saveState(true); render();
         }
-        function deleteTaskItem(id) { state.tasks = state.tasks.filter((item) => String(item.id) !== String(id)); saveState(); render(); showToast("Đã xóa task."); }
+        function deleteTaskItem(id) { state.tasks = state.tasks.filter((item) => String(item.id) !== String(id)); saveState(true); render(); }
         function openEmailModal(to = "", subject = "", body = "") {
             const acc = getCurrentAccount();
             if (document.getElementById("mailToInput")) document.getElementById("mailToInput").value = to || state.customers[0]?.email || "";
@@ -1675,76 +1727,59 @@
             const delId = String(id);
             state.customers = state.customers.filter((item) => String(item.id) !== delId);
             state.customers.forEach((c) => { if (Array.isArray(c.relatedCustomerIds)) c.relatedCustomerIds = c.relatedCustomerIds.filter((x) => String(x) !== delId); });
-            saveState(); render(); showToast("Đã xóa khách hàng.");
+            saveState(true); render();
         }
-        function deleteEmailItem(id) { state.emails = state.emails.filter((item) => String(item.id) !== String(id)); saveState(); render(); showToast("Đã xóa thư."); }
-        function createTaskForCustomer(email, name) { state.tasks.unshift({ id: "task-" + Date.now(), title: `Chăm sóc & gọi lại cho ${name}`, detail: `Liên hệ khách hàng ${name} (${email}) để cập nhật hồ sơ.`, customerEmail: email, dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: getCurrentAccount()?.email || ADMIN_EMAIL }); saveState(); showToast(`Đã tạo task cho ${name}.`); }
-        function addStickyNote() { if (!Array.isArray(state.notes)) state.notes = []; state.notes.unshift({ id: "note-" + Date.now(), title: "Note mới", content: "", color: "#fef9c3", customerEmail: _noteFilterCustomerEmail !== "ALL" ? _noteFilterCustomerEmail : "", updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) }); saveState(); render(); }
+        function deleteEmailItem(id) { state.emails = state.emails.filter((item) => String(item.id) !== String(id)); saveState(true); render(); }
+        function createTaskForCustomer(email, name) { state.tasks.unshift({ id: "task-" + Date.now(), title: `Chăm sóc & gọi lại cho ${name}`, detail: `Liên hệ ${name} (${email})`, customerEmail: email, dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL }); saveState(true); showToast(`Đã tạo task cho ${name}.`); }
+        function addStickyNote() { if (!Array.isArray(state.notes)) state.notes = []; state.notes.unshift({ id: "note-" + Date.now(), title: "Note mới", content: "", color: "#fef9c3", customerEmail: _noteFilterCustomerEmail !== "ALL" ? _noteFilterCustomerEmail : "", updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) }); saveState(true); render(); }
         function saveStickyNote(id) {
             const n = (state.notes || []).find((item) => item.id === id); if (!n) return;
-            const title = (document.getElementById(`noteTitle_${id}`)?.value || "").trim() || "Note";
-            const content = (document.getElementById(`noteContent_${id}`)?.value || "").trim();
-            const customerEmail = (document.getElementById(`noteCust_${id}`)?.value || "").trim();
-            const color = (document.getElementById(`noteColor_${id}`)?.value || "#fef9c3").trim();
             const stamp = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-            n.title = title; n.content = content; n.customerEmail = customerEmail; n.color = color; n.updatedAt = stamp;
-            if (customerEmail && content) { const cust = state.customers.find((c) => (c.email || "").toLowerCase() === customerEmail.toLowerCase()); if (cust) { const line = `[Note ${stamp}] ${title}: ${content}`; cust.note = cust.note ? `${cust.note} | ${line}` : line; } }
-            saveState(); render(); showToast("Đã lưu Sticky Note.");
+            n.title = (document.getElementById(`noteTitle_${id}`)?.value || "").trim() || "Note";
+            n.content = (document.getElementById(`noteContent_${id}`)?.value || "").trim();
+            n.customerEmail = (document.getElementById(`noteCust_${id}`)?.value || "").trim();
+            n.color = (document.getElementById(`noteColor_${id}`)?.value || "#fef9c3").trim();
+            n.updatedAt = stamp;
+            if (n.customerEmail && n.content) { const cust = state.customers.find((c) => (c.email || "").toLowerCase() === n.customerEmail.toLowerCase()); if (cust) cust.note = cust.note ? `${cust.note} | [Note ${stamp}] ${n.title}: ${n.content}` : `[Note ${stamp}] ${n.title}: ${n.content}`; }
+            saveState(true); render(); showToast("Đã lưu Note.");
         }
-        function deleteStickyNote(id) { state.notes = (state.notes || []).filter((item) => item.id !== id); saveState(); render(); }
+        function deleteStickyNote(id) { state.notes = (state.notes || []).filter((item) => item.id !== id); saveState(true); render(); }
         function sendConsentEmailForCustomer(id) {
             const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return;
             const acc = getCurrentAccount();
-            const subject = `Xác nhận đồng ý (Consent Form) — ${c.name} | NAgency Insurance`;
-            const body = [`Xin chào ${c.name},`, "", "NAgency Insurance gửi anh/chị thông tin xác nhận đồng ý (Consent Form):", `- Khách hàng: ${c.name}`, `- Email: ${c.email}`, `- SĐT: ${c.cellPhone || "—"}`, `- Tiểu bang: ${c.state || "—"}`, "", "Trân trọng,", `${acc?.name || "NAgency Team"}`].join("\n");
-            c.consentSentAt = new Date().toLocaleDateString("vi-VN");
-            saveState(); openEmailModal(c.email, subject, body);
+            openEmailModal(c.email, `Xác nhận đồng ý (Consent Form) — ${c.name} | NAgency Insurance`, `Xin chào ${c.name},\n\nVui lòng phản hồi "Tôi đồng ý" để xác nhận.\n\nTrân trọng,\n${acc?.name || "NAgency Team"}`);
         }
         async function sendRealGmailViaApi({ to, subject, body }) {
-            let token = hasValidGmailToken() ? _gmailAccessToken : "";
-            if (!token) { const auth = await requestGmailAccessToken(""); token = auth.accessToken; }
-            const senderEmail = _gmailConnectedEmail || state.gmailSession?.email || getCurrentAccount()?.email || ADMIN_EMAIL;
+            let token = hasValidGmailToken() ? _gmailAccessToken : (await requestGmailAccessToken("")).accessToken;
+            const senderEmail = _gmailConnectedEmail || state.gmailSession?.email || getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL;
             const rawMime = [`From: ${senderEmail}`, `To: ${to}`, `Subject: =?UTF-8?B?${encodeBase64UrlUtf8(subject || "(Không tiêu đề)")}?=`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "", body || ""].join("\r\n");
             const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ raw: encodeBase64UrlUtf8(rawMime) }) });
-            if (!res.ok) { const errText = await res.text().catch(() => ""); throw new Error(`Gmail API HTTP ${res.status}: ${errText}`); }
-            const data = await res.json().catch(() => ({}));
-            return { from: senderEmail, messageId: data.id || "", threadId: data.threadId || "" };
+            if (!res.ok) throw new Error(`Gmail API HTTP ${res.status}`);
+            return { from: senderEmail };
         }
         async function sendEmailMessage() {
             const acc = getCurrentAccount();
             const to = (document.getElementById("mailToInput")?.value || "").trim();
             const subject = (document.getElementById("mailSubjectInput")?.value || "").trim();
             const body = (document.getElementById("mailBodyInput")?.value || "").trim();
-            if (!to) { showToast("Vui lòng nhập email người nhận."); return; }
-            const nowLabel = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-            let provider = "local_log", fromAddress = acc?.email || ADMIN_EMAIL, messageId = "", threadId = "";
+            if (!to) return;
+            let provider = "local_log", fromAddress = acc?.email || DEFAULT_ADMIN_EMAIL;
             if (getGmailClientId()) {
-                try { const sent = await sendRealGmailViaApi({ to, subject, body }); provider = "gmail_api"; fromAddress = sent.from || fromAddress; messageId = sent.messageId; threadId = sent.threadId; }
-                catch (err) { showToast(`Gửi Gmail API lỗi (${err?.message || "lỗi"}), đã lưu lịch sử nội bộ.`); }
+                try { const sent = await sendRealGmailViaApi({ to, subject, body }); provider = "gmail_api"; fromAddress = sent.from || fromAddress; }
+                catch (err) { showToast(`Gửi Gmail API lỗi (${err?.message || "lỗi"}), đã lưu nội bộ.`); }
             }
-            state.emails.unshift({ id: "mail-" + Date.now(), folder: "sent", provider, messageId, threadId, from: fromAddress, to, subject: subject || "(Không tiêu đề)", body, sentAt: nowLabel });
-            saveState(); closeEmailModal(); render();
-            showToast(provider === "gmail_api" ? `Đã gửi Gmail thật từ ${fromAddress}.` : "Đã lưu thư vào lịch sử nội bộ.");
+            state.emails.unshift({ id: "mail-" + Date.now(), folder: "sent", provider, from: fromAddress, to, subject: subject || "(Không tiêu đề)", body, sentAt: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) });
+            saveState(true); closeEmailModal(); render();
         }
 
-        async function bootstrapAuth() {
-            const { data: { session } } = await sb.auth.getSession();
-            if (!session?.user) { _supabaseProfile = null; syncShellVisibility(); return; }
-            const check = await fetchApprovedProfile(session.user.id);
-            if (!check.ok) {
-                await sb.auth.signOut();
-                _supabaseProfile = null;
-                syncShellVisibility();
-                setGateNotice(check.message, "error");
-                return;
-            }
-            _supabaseProfile = check.profile;
-            state.currentUser = getCurrentAccount();
-            await loadCrmStateFromSupabase();
-            syncShellVisibility();
-        }
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT") { _supabaseSession = null; _supabaseProfile = null; state.currentUser = null; syncShellVisibility(); }
+            else if (event === "SIGNED_IN" && session?.user?.id && !_supabaseProfile) { bootstrapAuth(session); }
+        });
 
         document.addEventListener("DOMContentLoaded", () => {
+            const emailInput = document.getElementById("gateEmailInput");
+            if (emailInput && !emailInput.value) emailInput.value = DEFAULT_ADMIN_EMAIL;
             bootstrapAuth();
         });
     </script>
