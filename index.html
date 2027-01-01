@@ -327,12 +327,69 @@
         </div>
     </div>
 
+    <!-- CONSENT FORM PICKER & TRACKER MODAL -->
+    <div id="consentModal" class="modal-backdrop" onclick="if(event.target===this)closeConsentModal()">
+        <div class="card w-full max-w-2xl p-6 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-[#143829]">📝 Gửi &amp; Theo dõi Consent Form (Jotform)</h3>
+                    <div id="consentModalSubtitle" class="text-[11px] text-[#5e6e65] mt-0.5">Tự động điền Tên &amp; SĐT khách hàng vào link Jotform.</div>
+                </div>
+                <button type="button" onclick="closeConsentModal()" class="btn btn-sm">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Chọn mẫu Form Consent</label>
+                    <select id="consentFormSelect" class="field-select" onchange="refreshConsentPreview()">
+                        <option value="form1">Form 1 — 243057179031150</option>
+                        <option value="form2">Form 2 — 253017365747158</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Tên field Jotform (nếu cần đổi)</label>
+                    <div class="flex gap-1.5">
+                        <input id="consentNameFieldInput" type="text" class="field-input py-2 text-xs" value="fullName" placeholder="Tên field" oninput="refreshConsentPreview()" />
+                        <input id="consentPhoneFieldInput" type="text" class="field-input py-2 text-xs" value="phoneNumber" placeholder="SĐT field" oninput="refreshConsentPreview()" />
+                    </div>
+                </div>
+            </div>
+            <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-[#143829]">Link đã ghép Tên &amp; SĐT</span>
+                    <button type="button" class="btn btn-sm" onclick="copyConsentPrefillUrl()">📋 Copy link</button>
+                </div>
+                <input id="consentPrefillUrlInput" type="text" readonly class="field-input bg-white text-[11px]" />
+            </div>
+            <div class="space-y-1">
+                <label class="block font-bold">Nội dung mẫu gửi khách</label>
+                <textarea id="consentMessagePreview" rows="6" class="field-textarea text-xs"></textarea>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e6e2d8]">
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm" onclick="recordConsentEvent('opened')">👁️ Ghi nhận Đã mở form</button>
+                    <button type="button" class="btn btn-accent btn-sm" onclick="recordConsentEvent('signed')">✍️ Báo CRM Đã ký form</button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="sendConsentViaEmailModal()">✉️ Soạn Gmail Consent</button>
+                </div>
+            </div>
+            <div class="space-y-2 pt-3 border-t border-[#e6e2d8]">
+                <div class="font-extrabold text-[#143829]">Lịch sử mở / ký form của khách này</div>
+                <div id="consentHistoryList" class="space-y-1.5"></div>
+            </div>
+        </div>
+    </div>
+
     <script>
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
         const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const DEFAULT_SUPABASE_ANON_KEY = ""; "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
+        const DEFAULT_SUPABASE_ANON_KEY =  "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
+        const CONSENT_FORMS = {
+            form1: { key: "form1", label: "Consent Form 1 (Health / ACA)", url: "https://form.jotform.com/243057179031150" },
+            form2: { key: "form2", label: "Consent Form 2 (Supplemental / Life)", url: "https://form.jotform.com/253017365747158" }
+        };
         const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
         const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -417,6 +474,9 @@
         let _notifPanelOpen = false;
         let _readNotifIds = new Set();
         let _chatLastSeenAt = 0;
+        let _consentRecords = [];
+        let _consentPickerCustomerId = null;
+        let _consentChannel = null;
 
         const escapeHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const isAdminAccount = () => meProfile?.role === "admin";
@@ -564,6 +624,7 @@
             if (navSettings) navSettings.style.display = prof.role === "admin" ? "flex" : "none";
 
             loadLocalReadStates();
+            loadConsentLogs();
             await refreshAllFromCloud(false);
             subscribeRealtime();
             showToast(`Xin chào ${prof.full_name || prof.email}!`);
@@ -828,26 +889,8 @@
             emails = emails.filter((m) => m.id !== id);
             render(); showToast("Đã xóa thư.");
         }
-        async function sendConsentEmailForCustomer(id) {
-            const c = customers.find((item) => item.id === id);
-            if (!c) return;
-            const subject = `Xác nhận đồng ý (Consent Form) — ${c.name} | ${workspaceSettings.agency_name || "NAgency Insurance"}`;
-            const body = [
-                `Xin chào ${c.name},`, "",
-                `${workspaceSettings.agency_name || "NAgency Insurance"} gửi anh/chị thông tin xác nhận đồng ý (Agent of Record / Consent Form) để tiếp tục hỗ trợ và quản lý hồ sơ bảo hiểm:`,
-                `- Khách hàng: ${c.name}`,
-                `- Email: ${c.email || "—"}`,
-                `- Số điện thoại: ${c.cell_phone || "—"}`,
-                `- Tiểu bang: ${c.state || "—"}`,
-                `- Mục đích: ${c.purpose || "Health Care / ACA"}`, "",
-                'Vui lòng phản hồi email này với nội dung "Tôi đồng ý" để xác nhận.', "",
-                "Trân trọng,", `${meProfile?.full_name || "NAgency Team"}`
-            ].join("\n");
-            const stamp = new Date().toLocaleDateString("vi-VN");
-            await sb.from("customers").update({ consent_sent_at: stamp, updated_at: new Date().toISOString() }).eq("id", c.id);
-            c.consent_sent_at = stamp;
-            openEmailModal(c.email, subject, body);
-            showToast(`Đã tạo mẫu Consent cho ${c.name}.`);
+        function sendConsentEmailForCustomer(id) {
+            openConsentModal(id);
         }
 
         // ================= BIRTHDAYS =================
@@ -1392,7 +1435,7 @@
                 items.push({
                     id: `email_${m.id}`,
                     icon: "✉️",
-                    title: `${m.folder === "drafts" ? "Nháp email" : "Đã gửi email"}: ${m.subject}`,
+                    title: m.provider === "consent_log" ? `Hoạt động Consent: ${m.subject}` : `${m.folder === "drafts" ? "Nháp email" : "Đã gửi email"}: ${m.subject}`,
                     desc: `Tới: ${m.to_addr || "—"}`,
                     time: m.sent_at || "",
                     action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); navigateTo("gmail"); }
@@ -1522,7 +1565,184 @@
             showToast(`Đã đổi tên nhân viên thành "${trimmed}".`);
         }
 
-        // ================= MAIN RENDER =================
+        // ================= CONSENT JOTFORM & TRACKING =================
+        function getConsentStorageKey() { return `nagency_consent_logs_${meProfile?.id || "anon"}`; }
+        function loadConsentLogs() {
+            try {
+                const raw = localStorage.getItem(getConsentStorageKey());
+                _consentRecords = raw ? JSON.parse(raw) : [];
+            } catch (_) { _consentRecords = []; }
+        }
+        function saveConsentLogs() {
+            try { localStorage.setItem(getConsentStorageKey(), JSON.stringify(_consentRecords.slice(0, 200))); } catch (_) {}
+        }
+        function buildConsentPrefillUrl(formKey, customer) {
+            const cfg = CONSENT_FORMS[formKey] || CONSENT_FORMS.form1;
+            const nameField = (document.getElementById("consentNameFieldInput")?.value || "fullName").trim() || "fullName";
+            const phoneField = (document.getElementById("consentPhoneFieldInput")?.value || "phoneNumber").trim() || "phoneNumber";
+            const url = new URL(cfg.url);
+            if (customer?.name) url.searchParams.set(nameField, customer.name);
+            if (customer?.cell_phone) url.searchParams.set(phoneField, customer.cell_phone);
+            return url.toString();
+        }
+        function buildConsentMessageText(customer, formKey, prefillUrl) {
+            const cfg = CONSENT_FORMS[formKey] || CONSENT_FORMS.form1;
+            return [
+                `Xin chào ${customer?.name || "Quý khách"},`,
+                "",
+                `${workspaceSettings.agency_name || "NAgency Insurance"} gửi anh/chị link ${cfg.label} (đã điền sẵn Tên: ${customer?.name || "—"} & SĐT: ${customer?.cell_phone || "—"}):`,
+                prefillUrl,
+                "",
+                "Vui lòng mở link, kiểm tra thông tin và ký xác nhận để đội ngũ hoàn tất hồ sơ.",
+                "",
+                "Trân trọng,",
+                `${meProfile?.full_name || "NAgency Team"}`
+            ].join("\n");
+        }
+        function openConsentModal(customerId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c) return;
+            _consentPickerCustomerId = c.id;
+            loadConsentLogs();
+            const sub = document.getElementById("consentModalSubtitle");
+            if (sub) sub.textContent = `Khách hàng: ${c.name} · SĐT: ${c.cell_phone || "—"} · Email: ${c.email || "—"}`;
+            refreshConsentPreview();
+            renderConsentHistoryList(c);
+            document.getElementById("consentModal")?.classList.add("open");
+        }
+        function closeConsentModal() {
+            _consentPickerCustomerId = null;
+            document.getElementById("consentModal")?.classList.remove("open");
+        }
+        function refreshConsentPreview() {
+            const c = customers.find((item) => String(item.id) === String(_consentPickerCustomerId));
+            if (!c) return;
+            const formKey = document.getElementById("consentFormSelect")?.value || "form1";
+            const prefillUrl = buildConsentPrefillUrl(formKey, c);
+            const urlInp = document.getElementById("consentPrefillUrlInput");
+            const msgArea = document.getElementById("consentMessagePreview");
+            if (urlInp) urlInp.value = prefillUrl;
+            if (msgArea) msgArea.value = buildConsentMessageText(c, formKey, prefillUrl);
+        }
+        function copyConsentPrefillUrl() {
+            const val = document.getElementById("consentPrefillUrlInput")?.value || "";
+            if (!val) return;
+            navigator.clipboard?.writeText(val).catch(() => {});
+            showToast("Đã copy link Consent có sẵn Tên & SĐT.");
+        }
+        function renderConsentHistoryList(customer) {
+            const box = document.getElementById("consentHistoryList");
+            if (!box) return;
+            const list = _consentRecords.filter((r) => String(r.customerId) === String(customer.id));
+            if (!list.length) {
+                box.innerHTML = `<div class="text-[#5e6e65] py-2">Chưa có lịch sử mở hoặc ký form cho khách này.</div>`;
+                return;
+            }
+            box.innerHTML = list.map((r) => `
+                <div class="rounded-xl border border-[#e6e2d8] bg-white p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-[#143829]">
+                            ${r.status === "signed" ? "✍️ Đã ký form" : r.status === "opened" ? "👁️ Đã mở form" : "📤 Đã gửi link"} · ${escapeHtml(r.formLabel)}
+                        </div>
+                        <div class="text-[11px] text-[#5e6e65]">${escapeHtml(r.timestamp)} · Tên: ${escapeHtml(r.customerName)} · SĐT: ${escapeHtml(r.customerPhone || "—")}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="btn btn-sm">Mở form ↗</a>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="downloadSignedConsentRecord('${escapeHtml(r.id)}')">⬇ Tải form</button>
+                    </div>
+                </div>`).join("");
+        }
+        async function recordConsentEvent(status) {
+            const c = customers.find((item) => String(item.id) === String(_consentPickerCustomerId));
+            if (!c) return;
+            const formKey = document.getElementById("consentFormSelect")?.value || "form1";
+            const cfg = CONSENT_FORMS[formKey] || CONSENT_FORMS.form1;
+            const url = document.getElementById("consentPrefillUrlInput")?.value || buildConsentPrefillUrl(formKey, c);
+            const nowStr = new Date().toLocaleString("vi-VN");
+            const stampDate = new Date().toLocaleDateString("vi-VN");
+            const rec = {
+                id: `consent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                customerId: c.id,
+                customerName: c.name,
+                customerPhone: c.cell_phone || "",
+                customerEmail: c.email || "",
+                formKey,
+                formLabel: cfg.label,
+                url,
+                status,
+                timestamp: nowStr
+            };
+            _consentRecords.unshift(rec);
+            saveConsentLogs();
+
+            const updatePayload = { consent_sent_at: stampDate, updated_at: new Date().toISOString() };
+            if (status === "signed") {
+                const signedNote = `[Consent ${nowStr}] Đã ký ${cfg.label}`;
+                updatePayload.note = c.note ? `${c.note} | ${signedNote}` : signedNote;
+                if (c.approval_status === "pending") updatePayload.approval_status = "approved_health_care";
+            }
+            await sb.from("customers").update(updatePayload).eq("id", c.id);
+            Object.assign(c, updatePayload);
+
+            // Ghi thêm log vào emails để chuông thông báo & đồng bộ cloud thấy ngay
+            const subject = status === "signed"
+                ? `[CONSENT ĐÃ KÝ] ${c.name} — ${cfg.label}`
+                : status === "opened"
+                    ? `[CONSENT ĐÃ MỞ] ${c.name} — ${cfg.label}`
+                    : `[CONSENT ĐÃ GỬI] ${c.name} — ${cfg.label}`;
+            const body = `${buildConsentMessageText(c, formKey, url)}\n\nTrạng thái: ${status === "signed" ? "Đã ký form" : status === "opened" ? "Đã mở form" : "Đã gửi link"} (${nowStr})`;
+            const { data: mailRow } = await sb.from("emails").insert({
+                owner_id: meProfile.id,
+                folder: "sent",
+                provider: "consent_log",
+                from_addr: meProfile.email,
+                to_addr: c.email || "",
+                subject,
+                body
+            }).select().single();
+            if (mailRow) emails.unshift(mailRow);
+
+            renderConsentHistoryList(c);
+            renderNotificationBell();
+            render();
+            showToast(status === "signed" ? `Đã báo CRM: ${c.name} đã ký form.` : status === "opened" ? `Đã ghi nhận ${c.name} mở form.` : `Đã ghi nhận gửi form cho ${c.name}.`);
+        }
+        function downloadSignedConsentRecord(recordId) {
+            const rec = _consentRecords.find((r) => String(r.id) === String(recordId));
+            if (!rec) return;
+            const lines = [
+                "NAGENCY CRM — BIÊN NHẬN CONSENT FORM",
+                "====================================",
+                `Khách hàng : ${rec.customerName}`,
+                `Số điện thoại: ${rec.customerPhone || "—"}`,
+                `Email      : ${rec.customerEmail || "—"}`,
+                `Mẫu form   : ${rec.formLabel}`,
+                `Trạng thái : ${rec.status === "signed" ? "ĐÃ KÝ FORM" : rec.status === "opened" ? "ĐÃ MỞ FORM" : "ĐÃ GỬI LINK"}`,
+                `Thời gian  : ${rec.timestamp}`,
+                `Link form  : ${rec.url}`,
+                `Người xử lý: ${meProfile?.full_name || meProfile?.email || "NAgency"}`
+            ].join("\n");
+            const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `consent-${(rec.customerName || "khach").replace(/[^a-zA-Z0-9_-]/g, "_")}-${rec.formKey}.txt`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            showToast("Đã tải file xác nhận Consent về máy.");
+        }
+        async function sendConsentViaEmailModal() {
+            const c = customers.find((item) => String(item.id) === String(_consentPickerCustomerId));
+            if (!c) return;
+            const formKey = document.getElementById("consentFormSelect")?.value || "form1";
+            const cfg = CONSENT_FORMS[formKey] || CONSENT_FORMS.form1;
+            const prefillUrl = document.getElementById("consentPrefillUrlInput")?.value || buildConsentPrefillUrl(formKey, c);
+            const body = document.getElementById("consentMessagePreview")?.value || buildConsentMessageText(c, formKey, prefillUrl);
+            await recordConsentEvent("sent");
+            closeConsentModal();
+            openEmailModal(c.email, `Xác nhận đồng ý (${cfg.label}) — ${c.name}`, body);
+        }
+
+        // ================= MAIN RENDER ================
         function render() {
             if (!meProfile) return;
             applyGlobalAppearance();
@@ -1732,7 +1952,7 @@
                                             <button type="button" class="btn btn-sm" onclick="openEditCustomerForm('${c.id}')">Sửa</button>
                                             <button type="button" class="btn btn-sm" onclick="toggleCustomerPriority('${c.id}')">${c.priority === "high" ? "Hạ ưu tiên" : "Ưu tiên"}</button>
                                             <button type="button" class="btn btn-sm" onclick="createTaskForCustomer('${escapeHtml(c.email)}','${escapeHtml(c.name)}')">+ Task</button>
-                                            <button type="button" class="btn btn-accent btn-sm" onclick="sendConsentEmailForCustomer('${c.id}')">Gửi Consent</button>
+                                            <button type="button" class="btn btn-accent btn-sm" onclick="sendConsentEmailForCustomer('${c.id}')">Consent</button>${_consentRecords.some((r) => String(r.customerId) === String(c.id)) ? `<button type="button" class="btn btn-sm" title="Tải biên nhận Consent" onclick="openConsentModal('${c.id}')">⬇ Form</button>` : ""}
                                             <button type="button" class="btn btn-primary btn-sm" onclick="openEmailModal('${escapeHtml(c.email)}','Tóm tắt quyền lợi — NAgency')">Gửi Gmail</button>
                                             <button type="button" class="btn btn-danger btn-sm" onclick="deleteCustomerItem('${c.id}')">Xóa</button>
                                         </td>
