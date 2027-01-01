@@ -380,6 +380,47 @@
         </div>
     </div>
 
+    <!-- TASK HANDOVER MODAL (FROM CUSTOMERS / TASKS) -->
+    <div id="taskHandoverModal" class="modal-backdrop" onclick="if(event.target===this)closeTaskHandoverModal()">
+        <div class="card w-full max-w-lg p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-[#143829]">🤝 Tạo &amp; Bàn giao Task cho Sale / Admin</h3>
+                    <div id="taskHandoverSubtitle" class="text-[11px] text-[#5e6e65] mt-0.5">Giao việc trực tiếp từ hồ sơ khách hàng.</div>
+                </div>
+                <button type="button" onclick="closeTaskHandoverModal()" class="btn btn-sm">✕</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block font-bold mb-1">Người nhận bàn giao (Sale / Admin)</label>
+                    <select id="handoverAssigneeSelect" class="field-select"></select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Tiêu đề task</label>
+                    <input id="handoverTitleInput" type="text" class="field-input" placeholder="Ví dụ: Gọi lại & xác nhận Consent" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Nội dung chi tiết bàn giao</label>
+                    <textarea id="handoverDetailInput" rows="3" class="field-textarea" placeholder="Ghi rõ ngữ cảnh hồ sơ, lưu ý cho người nhận..."></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold mb-1">Hạn xử lý</label>
+                        <input id="handoverDueInput" type="date" class="field-input" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Email khách hàng liên kết</label>
+                        <input id="handoverCustomerEmailInput" type="email" class="field-input" />
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
+                <button type="button" class="btn btn-sm" onclick="closeTaskHandoverModal()">Hủy</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="submitTaskHandover()">Giao &amp; Lưu Task</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
@@ -477,6 +518,9 @@
         let _consentRecords = [];
         let _consentPickerCustomerId = null;
         let _consentChannel = null;
+        let _handoverCustomerId = null;
+        let _detailCustomerId = null;
+        let _customerDocsMap = {};
 
         const escapeHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const isAdminAccount = () => meProfile?.role === "admin";
@@ -625,6 +669,7 @@
 
             loadLocalReadStates();
             loadConsentLogs();
+            loadCustomerDocs();
             await refreshAllFromCloud(false);
             subscribeRealtime();
             showToast(`Xin chào ${prof.full_name || prof.email}!`);
@@ -927,9 +972,7 @@
             if (!target) { showToast("Không tìm thấy hồ sơ khách hàng liên quan."); return; }
             _customerSearchQuery = ""; _customerFilterState = "ALL"; _customerFilterPurpose = "ALL"; _customerQuickFilter = "all";
             _highlightedCustomerId = String(target.id);
-            activeRoute = "customers";
-            render();
-            openEditCustomerForm(target.id);
+            openCustomerDetailPage(target.id);
             setTimeout(() => { document.getElementById(`custRow_${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
             setTimeout(() => { _highlightedCustomerId = null; }, 2600);
         }
@@ -1063,28 +1106,88 @@
             render(); showToast("Đã xóa khách hàng.");
         }
 
-        // ================= TASKS + MODAL =================
-        async function createTaskForCustomer(email, name) {
+        // ================= TASKS + HANDOVER + MODAL =================
+        function populateHandoverAssigneeSelect(selectedId = "") {
+            const sel = document.getElementById("handoverAssigneeSelect");
+            if (!sel) return;
+            const list = profiles.length ? profiles : (meProfile ? [meProfile] : []);
+            const target = selectedId || meProfile?.id || "";
+            sel.innerHTML = list.map((p) => {
+                const roleLabel = p.role === "admin" ? "Admin" : "Sale";
+                const tag = p.id === meProfile?.id ? " (Tôi)" : "";
+                return `<option value="${escapeHtml(p.id)}" ${p.id === target ? "selected" : ""}>${escapeHtml(p.full_name || p.email)} · ${roleLabel}${tag}</option>`;
+            }).join("");
+        }
+        function openTaskHandoverModal(customerId = null, existingTaskId = null) {
+            const c = customerId ? customers.find((item) => String(item.id) === String(customerId)) : null;
+            const t = existingTaskId ? tasks.find((item) => String(item.id) === String(existingTaskId)) : null;
+            _handoverCustomerId = c?.id || null;
+            populateHandoverAssigneeSelect(t?.owner_id || meProfile?.id || "");
+            const sub = document.getElementById("taskHandoverSubtitle");
+            if (sub) {
+                sub.textContent = c
+                    ? `Khách hàng: ${c.name} · ${c.email || "—"} · ${c.cell_phone || "—"}`
+                    : "Chọn Sale hoặc Admin để bàn giao task.";
+            }
+            const titleInp = document.getElementById("handoverTitleInput");
+            const detailInp = document.getElementById("handoverDetailInput");
+            const dueInp = document.getElementById("handoverDueInput");
+            const emailInp = document.getElementById("handoverCustomerEmailInput");
+            if (t) {
+                if (titleInp) titleInp.value = `Bàn giao: ${t.title || ""}`;
+                if (detailInp) detailInp.value = t.detail || "";
+                if (dueInp) dueInp.value = t.due_date || new Date().toISOString().slice(0, 10);
+                if (emailInp) emailInp.value = t.customer_email || c?.email || "";
+            } else {
+                if (titleInp) titleInp.value = c ? `Chăm sóc & gọi lại cho ${c.name}` : "";
+                if (detailInp) detailInp.value = c ? `Liên hệ ${c.name} (${c.cell_phone || "—"}) · Bang ${c.state || "—"} · ${c.purpose || "Health Care / ACA"}.` : "";
+                if (dueInp) dueInp.value = c?.next_step_date || new Date().toISOString().slice(0, 10);
+                if (emailInp) emailInp.value = c?.email || "";
+            }
+            document.getElementById("taskHandoverModal")?.classList.add("open");
+            setTimeout(() => titleInp?.focus(), 50);
+        }
+        function closeTaskHandoverModal() {
+            _handoverCustomerId = null;
+            document.getElementById("taskHandoverModal")?.classList.remove("open");
+        }
+        async function submitTaskHandover() {
+            const assigneeId = document.getElementById("handoverAssigneeSelect")?.value || meProfile.id;
+            const title = (document.getElementById("handoverTitleInput")?.value || "").trim();
+            const detail = (document.getElementById("handoverDetailInput")?.value || "").trim();
+            const due_date = (document.getElementById("handoverDueInput")?.value || "").trim() || new Date().toISOString().slice(0, 10);
+            const customer_email = (document.getElementById("handoverCustomerEmailInput")?.value || "").trim();
+            if (!title) { showToast("Vui lòng nhập tiêu đề task."); return; }
+            const assigneeName = getProfileNameById(assigneeId);
+            const handoverNote = `[Bàn giao từ ${meProfile?.full_name || meProfile?.email} → ${assigneeName}] ${detail}`;
             const { data, error } = await sb.from("tasks").insert({
-                owner_id: meProfile.id,
-                title: `Chăm sóc & gọi lại cho ${name}`,
-                detail: `Liên hệ khách hàng ${name} (${email}) để cập nhật hồ sơ.`,
-                customer_email: email,
-                due_date: new Date().toISOString().slice(0, 10),
+                owner_id: assigneeId,
+                title,
+                detail: handoverNote,
+                customer_email,
+                due_date,
                 done: false
             }).select().single();
-            if (error) { showToast(error.message); return; }
-            tasks.unshift(data); showToast(`Đã tạo task cho ${name}.`);
+            if (error) { showToast("Lỗi bàn giao task: " + error.message); return; }
+            tasks.unshift(data);
+            closeTaskHandoverModal();
+            render();
+            showToast(`Đã tạo & bàn giao task cho ${assigneeName}.`);
+        }
+        async function createTaskForCustomer(email, name) {
+            const c = customers.find((item) => (item.email || "").toLowerCase() === String(email || "").toLowerCase() && item.name === name);
+            openTaskHandoverModal(c?.id || null, null);
         }
         async function addTaskItem() {
             const title = (document.getElementById("newTaskTitleInput")?.value || "").trim();
             const detail = (document.getElementById("newTaskDetailInput")?.value || "").trim();
             const customer_email = (document.getElementById("newTaskCustomerInput")?.value || "").trim();
             const due_date = (document.getElementById("newTaskDueInput")?.value || "").trim();
+            const owner_id = document.getElementById("newTaskAssigneeSelect")?.value || meProfile.id;
             if (!title) { showToast("Vui lòng nhập nội dung task."); return; }
-            const { data, error } = await sb.from("tasks").insert({ owner_id: meProfile.id, title, detail, customer_email, due_date, done: false }).select().single();
+            const { data, error } = await sb.from("tasks").insert({ owner_id, title, detail, customer_email, due_date, done: false }).select().single();
             if (error) { showToast(error.message); return; }
-            tasks.unshift(data); render(); showToast("Đã thêm task việc mới.");
+            tasks.unshift(data); render(); showToast(`Đã thêm task & giao cho ${getProfileNameById(owner_id)}.`);
         }
         async function toggleTaskDone(id) {
             const t = tasks.find((item) => item.id === id);
@@ -1114,31 +1217,43 @@
             if (!t || !card) return;
             const cust = customers.find((c) => (c.email || "").toLowerCase() === (t.customer_email || "").toLowerCase());
             const relatedList = cust ? getRelatedCustomers(cust) : [];
+            const assigneeOptions = (profiles.length ? profiles : (meProfile ? [meProfile] : [])).map((p) =>
+                `<option value="${escapeHtml(p.id)}" ${p.id === t.owner_id ? "selected" : ""}>${escapeHtml(p.full_name || p.email)} (${p.role === "admin" ? "Admin" : "Sale"})</option>`
+            ).join("");
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-3 border-b pb-3">
                     <div>
-                        <div class="text-[11px] font-bold uppercase text-[#5e6e65]">Chi tiết Task việc</div>
+                        <div class="text-[11px] font-bold uppercase text-[#5e6e65]">Chi tiết Task việc · Phụ trách: ${escapeHtml(getProfileNameById(t.owner_id))}</div>
                         <h3 class="text-base font-extrabold text-[#143829] mt-0.5">${escapeHtml(t.title)}</h3>
                     </div>
                     <button type="button" class="btn btn-sm" onclick="closeTaskDetailModal()">✕</button>
                 </div>
                 <div class="space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div><label class="block font-bold mb-1">Tiêu đề task</label><input id="taskDetailTitleInput" type="text" class="field-input" value="${escapeHtml(t.title || "")}" /></div>
+                        <div><label class="block font-bold mb-1">Bàn giao / Phụ trách</label><select id="taskDetailOwnerSelect" class="field-select">${assigneeOptions}</select></div>
+                    </div>
                     <div><label class="block font-bold mb-1">Nội dung chi tiết task</label><textarea id="taskDetailBodyInput" rows="3" class="field-textarea">${escapeHtml(t.detail || "")}</textarea></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div><label class="block font-bold mb-1">Hạn xử lý</label><input id="taskDetailDueInput" type="date" class="field-input" value="${escapeHtml(t.due_date || "")}" /></div>
                         <div><label class="block font-bold mb-1">Email khách hàng</label><input id="taskDetailEmailInput" type="email" class="field-input" value="${escapeHtml(t.customer_email || "")}" /></div>
                     </div>
                 </div>
-                <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3.5 space-y-1.5">
-                    <div class="font-extrabold text-[#143829]">Hồ sơ khách hàng liên kết</div>
+                <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-extrabold text-[#143829]">Hồ sơ khách hàng liên kết</div>
+                        ${cust ? `<button type="button" class="btn btn-sm" onclick="closeTaskDetailModal();jumpToRelatedCustomerProfile('${escapeHtml(String(cust.id))}')">Mở hồ sơ đầy đủ ↗</button>` : ""}
+                    </div>
                     ${cust ? `
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                             <div><strong>Họ tên:</strong> ${escapeHtml(cust.name)}</div>
                             <div><strong>SĐT:</strong> ${escapeHtml(cust.cell_phone || "—")}</div>
                             <div><strong>Email:</strong> ${escapeHtml(cust.email || "—")}</div>
+                            <div><strong>Ngày sinh:</strong> ${escapeHtml(cust.dob || "—")}</div>
                             <div><strong>Bang / Mục đích:</strong> ${escapeHtml(cust.state || "—")} · ${escapeHtml(cust.purpose || "—")}</div>
-                            <div><strong>SSN (4 cuối):</strong> ${escapeHtml(cust.ssn_last4 || "—")}</div>
-                            <div><strong>Trạng thái:</strong> ${escapeHtml(cust.approval_status || "pending")}</div>
+                            <div><strong>SSN (4 cuối):</strong> ${escapeHtml(cust.ssn_last4 ? `****${cust.ssn_last4}` : "—")}</div>
+                            <div><strong>Trạng thái duyệt:</strong> ${escapeHtml(cust.approval_status || "pending")}</div>
+                            <div><strong>Consent gửi:</strong> ${escapeHtml(cust.consent_sent_at || "Chưa gửi")}</div>
                             <div class="sm:col-span-2"><strong>Địa chỉ:</strong> ${escapeHtml(cust.address || "—")}</div>
                         </div>
                         ${relatedList.length ? `<div class="pt-1 flex flex-wrap items-center gap-1 text-[11px]"><strong>Gia đình:</strong> ${relatedList.map((r) => `<button type="button" class="family-tag-chip" onclick="closeTaskDetailModal();jumpToRelatedCustomerProfile('${escapeHtml(String(r.id))}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div>` : ""}
@@ -1147,7 +1262,8 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
                     <button type="button" class="btn btn-sm" onclick="toggleTaskDone('${t.id}').then(()=>openTaskDetailModal('${t.id}'))">${t.done ? "Mở lại task" : "Đánh dấu hoàn tất"}</button>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
+                        ${cust ? `<button type="button" class="btn btn-sm" onclick="closeTaskDetailModal();openConsentModal('${escapeHtml(String(cust.id))}')">📝 Consent</button>` : ""}
                         ${cust?.email ? `<button type="button" class="btn btn-accent btn-sm" onclick="closeTaskDetailModal();openEmailModal('${escapeHtml(cust.email)}','Trao đổi hồ sơ — ${escapeHtml(cust.name)}')">✉️ Gửi Gmail</button>` : ""}
                         <button type="button" class="btn btn-primary btn-sm" onclick="saveTaskDetailModal()">Lưu chi tiết</button>
                     </div>
@@ -1158,13 +1274,15 @@
         async function saveTaskDetailModal() {
             const t = tasks.find((item) => item.id === _selectedTaskId);
             if (!t) return;
+            const title = (document.getElementById("taskDetailTitleInput")?.value || "").trim() || t.title;
+            const owner_id = document.getElementById("taskDetailOwnerSelect")?.value || t.owner_id;
             const detail = (document.getElementById("taskDetailBodyInput")?.value || "").trim();
             const due_date = (document.getElementById("taskDetailDueInput")?.value || "").trim();
             const customer_email = (document.getElementById("taskDetailEmailInput")?.value || "").trim();
-            const { error } = await sb.from("tasks").update({ detail, due_date, customer_email }).eq("id", t.id);
+            const { error } = await sb.from("tasks").update({ title, owner_id, detail, due_date, customer_email }).eq("id", t.id);
             if (error) { showToast(error.message); return; }
-            t.detail = detail; t.due_date = due_date; t.customer_email = customer_email;
-            closeTaskDetailModal(); render(); showToast("Đã lưu chi tiết task.");
+            t.title = title; t.owner_id = owner_id; t.detail = detail; t.due_date = due_date; t.customer_email = customer_email;
+            closeTaskDetailModal(); render(); showToast("Đã lưu chi tiết & bàn giao task.");
         }
 
         // ================= STICKER NOTES =================
@@ -1742,6 +1860,116 @@
             openEmailModal(c.email, `Xác nhận đồng ý (${cfg.label}) — ${c.name}`, body);
         }
 
+                // ================= CUSTOMER DETAIL PAGE & DOCUMENTS =================
+        function getCustomerDocsStorageKey() { return `nagency_customer_docs_${meProfile?.id || "anon"}`; }
+        function loadCustomerDocs() {
+            try {
+                const raw = localStorage.getItem(getCustomerDocsStorageKey());
+                _customerDocsMap = raw ? JSON.parse(raw) : {};
+            } catch (_) { _customerDocsMap = {}; }
+        }
+        function saveCustomerDocs() {
+            try { localStorage.setItem(getCustomerDocsStorageKey(), JSON.stringify(_customerDocsMap)); } catch (_) {}
+        }
+        function getCustomerDocs(customerId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            const cloudDocs = Array.isArray(c?.documents) ? c.documents : [];
+            const localDocs = Array.isArray(_customerDocsMap[String(customerId)]) ? _customerDocsMap[String(customerId)] : [];
+            const merged = [...cloudDocs, ...localDocs];
+            const seen = new Set();
+            return merged.filter((d) => {
+                const k = String(d?.id || d?.path || d?.name || "");
+                if (!k || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+        }
+        function openCustomerDetailPage(customerId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c) { showToast("Không tìm thấy hồ sơ khách hàng."); return; }
+            _detailCustomerId = String(c.id);
+            loadCustomerDocs();
+            activeRoute = "customer-detail";
+            render();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        async function uploadCustomerDocument(event, customerId) {
+            const file = event?.target?.files?.[0];
+            if (!file || !meProfile) return;
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c) return;
+            if (file.size > 10 * 1024 * 1024) { showToast("Tài liệu tối đa 10MB."); return; }
+            const docType = (document.getElementById("custDocCategorySelect")?.value || "Giấy tờ tùy thân / ID").trim();
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const path = `customers/${c.id}/${Date.now()}-${safeName}`;
+            let docRecord = {
+                id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name: file.name,
+                category: docType,
+                size: file.size,
+                mime: file.type || "application/octet-stream",
+                path,
+                url: "",
+                storage: "local",
+                uploadedBy: meProfile.full_name || meProfile.email,
+                uploadedAt: new Date().toLocaleString("vi-VN")
+            };
+
+            if (sb) {
+                const { error } = await sb.storage.from("customer-documents").upload(path, file, { upsert: false });
+                if (!error) {
+                    const { data: signed } = await sb.storage.from("customer-documents").createSignedUrl(path, 60 * 60 * 24 * 365);
+                    docRecord.url = signed?.signedUrl || "";
+                    docRecord.storage = "supabase";
+                    const nextDocs = [docRecord, ...(Array.isArray(c.documents) ? c.documents : [])];
+                    const { error: upErr } = await sb.from("customers").update({ documents: nextDocs, updated_at: new Date().toISOString() }).eq("id", c.id);
+                    if (!upErr) {
+                        c.documents = nextDocs;
+                    } else {
+                        loadCustomerDocs();
+                        _customerDocsMap[String(c.id)] = [docRecord, ...(Array.isArray(_customerDocsMap[String(c.id)]) ? _customerDocsMap[String(c.id)] : [])];
+                        saveCustomerDocs();
+                    }
+                    render();
+                    showToast(`Đã tải lên tài liệu "${file.name}" cho ${c.name}.`);
+                    event.target.value = "";
+                    return;
+                }
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                docRecord.url = String(reader.result || "");
+                loadCustomerDocs();
+                _customerDocsMap[String(c.id)] = [docRecord, ...(Array.isArray(_customerDocsMap[String(c.id)]) ? _customerDocsMap[String(c.id)] : [])];
+                saveCustomerDocs();
+                render();
+                showToast(`Đã lưu tài liệu "${file.name}" vào hồ sơ khách hàng.`);
+            };
+            reader.readAsDataURL(file);
+            event.target.value = "";
+        }
+        async function deleteCustomerDocument(customerId, docId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c) return;
+            const target = getCustomerDocs(customerId).find((d) => String(d.id) === String(docId));
+            if (target?.storage === "supabase" && target?.path && sb) {
+                await sb.storage.from("customer-documents").remove([target.path]).catch(() => {});
+            }
+            if (Array.isArray(c.documents)) {
+                const nextDocs = c.documents.filter((d) => String(d.id) !== String(docId));
+                c.documents = nextDocs;
+                if (sb) await sb.from("customers").update({ documents: nextDocs, updated_at: new Date().toISOString() }).eq("id", c.id);
+            }
+            loadCustomerDocs();
+            if (Array.isArray(_customerDocsMap[String(customerId)])) {
+                _customerDocsMap[String(customerId)] = _customerDocsMap[String(customerId)].filter((d) => String(d.id) !== String(docId));
+                saveCustomerDocs();
+            }
+            render();
+            showToast("Đã xóa tài liệu khỏi hồ sơ khách hàng.");
+        }
+
         // ================= MAIN RENDER ================
         function render() {
             if (!meProfile) return;
@@ -1853,6 +2081,113 @@
                 return;
             }
 
+                        if (activeRoute === "customer-detail") {
+                const c = customers.find((item) => String(item.id) === String(_detailCustomerId)) || customers[0];
+                if (!c) { activeRoute = "customers"; render(); return; }
+                _detailCustomerId = String(c.id);
+                document.getElementById("headerPageTitle").textContent = `Chi tiết khách hàng · ${c.name}`;
+                const related = getRelatedCustomers(c);
+                const custTasks = tasks.filter((t) => (t.customer_email || "").toLowerCase() === (c.email || "").toLowerCase() && c.email);
+                const custEmails = emails.filter((m) => (m.to_addr || "").toLowerCase() === (c.email || "").toLowerCase() && c.email);
+                const docs = getCustomerDocs(c.id);
+                const fmtSize = (sz) => {
+                    const n = Number(sz || 0);
+                    if (!n) return "—";
+                    if (n < 1024) return `${n} B`;
+                    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+                    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+                };
+                area.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" class="btn btn-sm" onclick="activeRoute='customers';render();">← Quay lại danh sách khách hàng</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" class="btn btn-sm" onclick="activeRoute='customers';render();openEditCustomerForm('${c.id}')">✏️ Sửa hồ sơ</button>
+                            <button type="button" class="btn btn-sm" onclick="openTaskHandoverModal('${c.id}', null)">🤝 Tạo &amp; bàn giao Task</button>
+                            <button type="button" class="btn btn-accent btn-sm" onclick="openConsentModal('${c.id}')">📝 Consent</button>
+                            ${c.email ? `<button type="button" class="btn btn-primary btn-sm" onclick="openEmailModal('${escapeHtml(c.email)}','Trao đổi hồ sơ — ${escapeHtml(c.name)}')">✉️ Gửi Gmail</button>` : ""}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+                        <div class="lg:col-span-7 card p-5 space-y-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+                                <div>
+                                    <div class="text-[11px] font-bold uppercase text-[#5e6e65]">Hồ sơ khách hàng</div>
+                                    <h3 class="text-xl font-extrabold text-[#143829]">${escapeHtml(c.name)}</h3>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${c.priority === "high" ? `<span class="badge bg-amber-100 text-amber-800">Ưu tiên cao</span>` : `<span class="badge bg-slate-100 text-slate-700">Thường</span>`}
+                                    <span class="badge bg-emerald-100 text-emerald-800">${escapeHtml(c.approval_status || "pending")}</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Số điện thoại</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.cell_phone || "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Email</div><div class="font-bold text-[#143829] mt-0.5 break-all">${escapeHtml(c.email || "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Ngày sinh</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.dob || "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">SSN (4 số cuối)</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.ssn_last4 ? `****${c.ssn_last4}` : "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Tiểu bang</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.state || "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Mục đích / Gói</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.purpose || "—")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Bước tiếp theo</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.next_step_date || "Chưa đặt lịch")}</div></div>
+                                <div class="rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Consent gửi</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.consent_sent_at || "Chưa gửi")}</div></div>
+                                <div class="sm:col-span-2 rounded-xl bg-[#faf9f5] border border-[#e6e2d8] p-3"><div class="text-[10px] text-[#5e6e65] font-bold">Địa chỉ cư trú</div><div class="font-bold text-[#143829] mt-0.5">${escapeHtml(c.address || "—")}</div></div>
+                            </div>
+                            <div class="rounded-xl border border-[#e6e2d8] p-3.5 space-y-1.5">
+                                <div class="font-bold text-[#143829]">Ghi chú hồ sơ</div>
+                                <div class="text-[#5e6e65] whitespace-pre-wrap">${escapeHtml(c.note || "Chưa có ghi chú.")}</div>
+                            </div>
+                            ${related.length ? `<div class="space-y-1.5"><div class="font-bold text-[#143829]">👨‍👩‍👧 Hồ sơ gia đình liên kết</div><div class="flex flex-wrap gap-1.5">${related.map((r) => `<button type="button" class="family-tag-chip" onclick="openCustomerDetailPage('${r.id}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div></div>` : ""}
+                        </div>
+
+                        <div class="lg:col-span-5 space-y-4">
+                            <div class="card p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-sm font-extrabold text-[#143829]">📎 Tài liệu &amp; giấy tờ khách hàng</div>
+                                        <div class="text-[11px] text-[#5e6e65]">Upload CCCD/ID, ảnh thẻ BH, form ký, PDF... (${docs.length} tệp)</div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select id="custDocCategorySelect" class="field-select flex-1 min-w-[160px] py-1.5 text-xs">
+                                        <option value="Giấy tờ tùy thân / ID">Giấy tờ tùy thân / ID</option>
+                                        <option value="Thẻ bảo hiểm / EOB">Thẻ bảo hiểm / EOB</option>
+                                        <option value="Consent đã ký">Consent đã ký</option>
+                                        <option value="Hồ sơ thu nhập / Thuế">Hồ sơ thu nhập / Thuế</option>
+                                        <option value="Khác">Khác</option>
+                                    </select>
+                                    <label class="btn btn-primary btn-sm cursor-pointer shrink-0">
+                                        ⬆ Upload tài liệu
+                                        <input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" class="hidden" onchange="uploadCustomerDocument(event, '${c.id}')" />
+                                    </label>
+                                </div>
+                                <div class="space-y-2 max-h-[340px] overflow-y-auto">
+                                    ${docs.length ? docs.map((d) => `
+                                        <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-[#143829] truncate">📄 ${escapeHtml(d.name)}</div>
+                                                <div class="text-[10px] text-[#5e6e65]">${escapeHtml(d.category || "Tài liệu")} · ${fmtSize(d.size)} · ${escapeHtml(d.uploadedAt || "")}</div>
+                                            </div>
+                                            <div class="flex items-center gap-1 shrink-0">
+                                                ${d.url ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener" download="${escapeHtml(d.name)}" class="btn btn-sm">⬇ Tải</a>` : ""}
+                                                <button type="button" class="btn btn-danger btn-sm" onclick="deleteCustomerDocument('${c.id}','${escapeHtml(d.id)}')">✕</button>
+                                            </div>
+                                        </div>`).join("") : `<div class="text-center text-[#5e6e65] py-5 border border-dashed border-[#d6d9d7] rounded-xl">Chưa có tài liệu nào được tải lên cho khách này.</div>`}
+                                </div>
+                            </div>
+
+                            <div class="card p-5 space-y-2.5">
+                                <div class="font-extrabold text-sm text-[#143829]">✅ Task liên quan (${custTasks.length})</div>
+                                ${custTasks.length ? custTasks.map((t) => `<button type="button" onclick="openTaskDetailModal('${t.id}')" class="w-full text-left rounded-xl border border-[#e6e2d8] p-2.5 hover:bg-[#faf9f5] cursor-pointer"><div class="font-bold text-[#143829] truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-[#5e6e65]">Phụ trách: ${escapeHtml(getProfileNameById(t.owner_id))} · Hạn: ${escapeHtml(t.due_date || "—")}</div></button>`).join("") : `<div class="text-[11px] text-[#5e6e65]">Chưa có task gắn với khách này.</div>`}
+                            </div>
+
+                            <div class="card p-5 space-y-2.5">
+                                <div class="font-extrabold text-sm text-[#143829]">✉️ Lịch sử Gmail / Consent (${custEmails.length})</div>
+                                ${custEmails.length ? custEmails.slice(0, 5).map((m) => `<div class="rounded-xl border border-[#e6e2d8] p-2.5"><div class="font-bold text-[#143829] truncate">${escapeHtml(m.subject)}</div><div class="text-[10px] text-[#5e6e65]">${new Date(m.sent_at).toLocaleString("vi-VN")}</div></div>`).join("") : `<div class="text-[11px] text-[#5e6e65]">Chưa có email nào.</div>`}
+                            </div>
+                        </div>
+                    </div>`;
+                return;
+            }
+
             if (activeRoute === "customers") {
                 document.getElementById("headerPageTitle").textContent = "Danh sách khách hàng";
                 const statesList = Array.from(new Set(customers.map((c) => (c.state || "").trim().toUpperCase()).filter(Boolean))).sort();
@@ -1935,7 +2270,7 @@
                                     return `
                                     <tr id="custRow_${c.id}" class="border-b ${isHl ? "row-highlight" : ""}">
                                         <td class="py-3 px-4 font-bold text-[#143829]">
-                                            <div>${escapeHtml(c.name)}${c.priority === "high" ? `<span class="badge bg-amber-100 text-amber-800 ml-1.5">Ưu tiên</span>` : ""}${String(c.approval_status || "").includes("approved") ? `<span class="badge bg-emerald-100 text-emerald-800 ml-1">Approved</span>` : ""}</div>
+                                            <div><button type="button" class="font-bold text-[#143829] hover:underline text-left cursor-pointer" onclick="openCustomerDetailPage('${c.id}')">${escapeHtml(c.name)}</button>${c.priority === "high" ? `<span class="badge bg-amber-100 text-amber-800 ml-1.5">Ưu tiên</span>` : ""}${String(c.approval_status || "").includes("approved") ? `<span class="badge bg-emerald-100 text-emerald-800 ml-1">Approved</span>` : ""}</div>
                                             ${c.dob ? `<div class="text-[10px] text-[#5e6e65] font-normal">🎂 ${escapeHtml(c.dob)}</div>` : ""}
                                             ${c.ssn_last4 ? `<div class="text-[10px] text-[#5e6e65] font-normal">🪪 SSN cuối: ****${escapeHtml(c.ssn_last4)}</div>` : ""}
                                             ${related.length ? `<div class="flex flex-wrap gap-1 mt-1">${related.map((r) => `<button type="button" class="family-tag-chip" onclick="jumpToRelatedCustomerProfile('${r.id}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div>` : ""}
@@ -1949,6 +2284,7 @@
                                         <td class="py-3 px-3">${escapeHtml(c.purpose || "—")}</td>
                                         ${!_customerCompactView ? `<td class="py-3 px-3"><div class="font-semibold">${escapeHtml(c.next_step_date || "Chưa đặt lịch")}</div><div class="text-[11px] text-[#5e6e65] truncate max-w-[220px]">${escapeHtml(c.note || "")}</div></td>` : ""}
                                         <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                                            <button type="button" class="btn btn-sm" onclick="openCustomerDetailPage('${c.id}')">Chi tiết</button>
                                             <button type="button" class="btn btn-sm" onclick="openEditCustomerForm('${c.id}')">Sửa</button>
                                             <button type="button" class="btn btn-sm" onclick="toggleCustomerPriority('${c.id}')">${c.priority === "high" ? "Hạ ưu tiên" : "Ưu tiên"}</button>
                                             <button type="button" class="btn btn-sm" onclick="createTaskForCustomer('${escapeHtml(c.email)}','${escapeHtml(c.name)}')">+ Task</button>
@@ -1978,11 +2314,12 @@
                 area.innerHTML = `
                     <div class="card p-4 space-y-4 text-xs">
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
-                            <input id="newTaskTitleInput" type="text" class="field-input md:col-span-4" placeholder="Nhập task việc mới..." onkeydown="if(event.key==='Enter')addTaskItem()" />
+                            <input id="newTaskTitleInput" type="text" class="field-input md:col-span-3" placeholder="Nhập task việc mới..." onkeydown="if(event.key==='Enter')addTaskItem()" />
                             <input id="newTaskDetailInput" type="text" class="field-input md:col-span-3" placeholder="Nội dung chi tiết" />
                             <input id="newTaskCustomerInput" type="email" class="field-input md:col-span-2" placeholder="Email khách" />
+                            <select id="newTaskAssigneeSelect" class="field-select md:col-span-2">${(profiles.length ? profiles : (meProfile ? [meProfile] : [])).map((p) => `<option value="${escapeHtml(p.id)}" ${p.id===meProfile?.id?"selected":""}>${escapeHtml(p.full_name || p.email)}</option>`).join("")}</select>
                             <input id="newTaskDueInput" type="date" class="field-input md:col-span-1" value="${today}" />
-                            <button type="button" onclick="addTaskItem()" class="btn btn-primary md:col-span-2">+ Thêm task</button>
+                            <button type="button" onclick="addTaskItem()" class="btn btn-primary md:col-span-1">+ Giao</button>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                             <div class="flex flex-wrap gap-2">
@@ -2002,7 +2339,7 @@
                                         <input type="checkbox" class="mt-1 cursor-pointer" ${t.done ? "checked" : ""} onchange="toggleTaskDone('${t.id}')" />
                                         <button type="button" class="text-left flex-1 min-w-0 cursor-pointer" onclick="openTaskDetailModal('${t.id}')">
                                             <div class="font-bold text-sm ${t.done ? "line-through text-[#5e6e65]" : "text-[#143829]"} hover:underline">${escapeHtml(t.title)} ${isOverdue ? `<span class="badge bg-red-100 text-red-700 ml-1">Quá hạn</span>` : ""}</div>
-                                            <div class="text-[11px] text-[#5e6e65]">Hạn: ${escapeHtml(t.due_date || "—")} · Khách: ${escapeHtml(cust ? `${cust.name} (${cust.email})` : (t.customer_email || "Nội bộ"))}</div>
+                                            <div class="text-[11px] text-[#5e6e65]">Phụ trách: <strong>${escapeHtml(getProfileNameById(t.owner_id))}</strong> · Hạn: ${escapeHtml(t.due_date || "—")} · Khách: ${escapeHtml(cust ? `${cust.name} (${cust.email})` : (t.customer_email || "Nội bộ"))}</div>
                                         </button>
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0">
