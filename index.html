@@ -3,1785 +3,361 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NAgency CRM — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm</title>
+    <title>NAgency CRM — Online Workspace</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&family=Lexend:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Noto+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
-        :root {
-            --bg-app: #f6f4ef;
-            --bg-card: #ffffff;
-            --bg-sidebar: #143829;
-            --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
-            --text-main: #1b2a22;
-            --text-muted: #5e6e65;
-            --border-soft: #e6e2d8;
-            --primary: #143829;
-            --primary-hover: #0e281d;
-            --accent: #c95b28;
-            --accent-hover: #ab4a1d;
-            --font-crm: "Be Vietnam Pro", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-            --font-display: "Fraunces", "Be Vietnam Pro", Georgia, serif;
-            --bg-image: none;
-            --garland-image: none;
-            --banner-bg-start: #163b2d;
-            --banner-bg-end: #143829;
-            --banner-text: #ffffff;
-            --auth-panel-bg: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 52%, #e0f7fa 100%);
-        }
-        * { box-sizing: border-box; }
-        body {
-            font-family: var(--font-crm);
-            background-color: var(--bg-app);
-            background-image: var(--bg-image);
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
-            color: var(--text-main);
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
-        }
-        .sidebar { background-color: var(--bg-sidebar); color: #ffffff; width: 166px; min-width: 166px; transition: width 0.2s ease, min-width 0.2s ease; }
-        .sidebar.collapsed { width: 58px; min-width: 58px; }
-        .sidebar.collapsed .brand-text, .sidebar.collapsed .nav-label, .sidebar.collapsed .sidebar-footer-text { display: none; }
-        .nav-item { display: flex; align-items: center; gap: 7px; width: 100%; padding: 8px 9px; border-radius: 9px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.85); background: transparent; border: none; cursor: pointer; text-align: left; line-height: 1.25; }
-        .nav-item:hover { background-color: var(--bg-sidebar-hover); color: #ffffff; }
-        .nav-item.active { background-color: var(--accent); color: #ffffff; }
-        .card { background-color: rgba(255, 255, 255, 0.97); border: 1px solid var(--border-soft); border-radius: 14px; box-shadow: 0 1px 3px rgba(20, 56, 41, 0.05); }
-        .field-input, .field-select, .field-textarea { width: 100%; border: 1px solid #d6d9d7; border-radius: 10px; padding: 9px 12px; font-size: 13px; color: #1b2a22; background-color: #ffffff; outline: none; }
-        .field-input:focus, .field-select:focus, .field-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20, 56, 41, 0.1); }
-        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; border: 1px solid #d6d9d7; background-color: #ffffff; color: #1b2a22; cursor: pointer; text-decoration: none; }
-        .btn:hover { background-color: #f3f5f4; }
-        .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
-        .btn-primary { background-color: var(--primary); border-color: var(--primary); color: #ffffff; }
-        .btn-accent { background-color: var(--accent); border-color: var(--accent); color: #ffffff; }
-        .btn-danger { background-color: #fef2f2; border-color: #fecaca; color: #b91c1c; }
-        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-        .auth-hero-panel { background: var(--auth-panel-bg); }
-        .holiday-hero-banner { background: linear-gradient(105deg, var(--banner-bg-start, #163b2d) 0%, #1f543e 46%, #2f6c4f 78%, var(--banner-bg-end, #143829) 100%); border: 1px solid #d4b46a; border-radius: 18px; color: var(--banner-text, #ffffff); position: relative; overflow: hidden; }
-        .holiday-pill-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(253, 230, 138, 0.65); color: #fde68a; }
-        .holiday-top-garland { height: 34px; width: 100%; background: var(--garland-image, none), radial-gradient(circle at 14px 18px, #dc2626 5px, transparent 6px), repeating-linear-gradient(90deg, #14532d 0px, #14532d 22px, #166534 22px, #166534 44px); background-repeat: repeat-x; border-bottom: 2px solid #991b1b; position: sticky; top: 0; z-index: 45; }
-        .font-display-serif { font-family: var(--font-display); }
-        .crm-table-shell { background: #ffffff; border: 1px solid #dfe5e0; border-radius: 16px; overflow-x: auto; }
-        .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 70; }
-        .modal-backdrop.open { display: flex; }
-        #toastContainer { position: fixed; bottom: 76px; right: 20px; z-index: 120; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
-        .toast-item { background: #143829; color: #ffffff; padding: 11px 15px; border-radius: 12px; font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
-        .media-preview-thumb { width: 100%; height: 76px; object-fit: cover; border-radius: 10px; border: 1px solid #e6e2d8; background: #ffffff; }
-        .chat-dock { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
-        .chat-dock > * { pointer-events: auto; }
-        .chat-dock-bar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 13px; border-radius: 999px; background: var(--primary); color: #ffffff; border: 1px solid rgba(255,255,255,0.28); box-shadow: 0 10px 24px rgba(15,23,42,0.24); cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-        .chat-dock-bar:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(15,23,42,0.28); }
-        .chat-dock-panel { display: none; flex-direction: column; margin-bottom: 10px; width: 372px; max-width: calc(100vw - 24px); height: 465px; max-height: calc(100vh - 110px); background: #ffffff; border: 1px solid #dfe5e0; border-radius: 18px; box-shadow: 0 20px 44px rgba(15,23,42,0.26); overflow: hidden; }
-        .chat-dock-panel.open { display: flex; }
-        .chat-msg-img { max-width: 100%; max-height: 170px; border-radius: 10px; margin-top: 6px; border: 1px solid rgba(0,0,0,0.08); object-fit: contain; background: #ffffff; }
-        .family-tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; cursor: pointer; transition: background 0.15s; }
-        .family-tag-chip:hover { background: #bae6fd; color: #0c4a6e; }
-        @keyframes rowHighlightPulse { 0% { background-color: #fef08a; } 100% { background-color: transparent; } }
-        .row-highlight { animation: rowHighlightPulse 2.4s ease-out; }
+        :root { --bg-app:#f6f4ef; --primary:#143829; --accent:#c95b28; --text-main:#1b2a22; }
+        body { font-family:"Be Vietnam Pro",system-ui,sans-serif; background:var(--bg-app); color:var(--text-main); margin:0; }
+        .card { background:#fff; border:1px solid #e6e2d8; border-radius:14px; }
+        .field-input,.field-select,.field-textarea { width:100%; border:1px solid #d6d9d7; border-radius:10px; padding:9px 12px; font-size:13px; background:#fff; }
+        .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 13px; border-radius:10px; font-size:12px; font-weight:700; border:1px solid #d6d9d7; background:#fff; cursor:pointer; }
+        .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+        .btn-accent { background:var(--accent); border-color:var(--accent); color:#fff; }
+        .btn-danger { background:#fef2f2; border-color:#fecaca; color:#b91c1c; }
+        .nav-item { display:flex; align-items:center; gap:8px; width:100%; padding:9px 10px; border-radius:9px; font-size:12px; font-weight:600; color:rgba(255,255,255,.85); background:transparent; border:0; cursor:pointer; text-align:left; }
+        .nav-item.active { background:var(--accent); color:#fff; }
+        #toastBox { position:fixed; bottom:20px; right:20px; z-index:90; display:flex; flex-direction:column; gap:8px; }
+        .toast { background:#143829; color:#fff; padding:10px 14px; border-radius:10px; font-size:12px; font-weight:600; }
     </style>
 </head>
 <body>
-    <div id="toastContainer"></div>
+<div id="toastBox"></div>
 
-    <div id="authGateScreen" class="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white">
-        <div class="lg:col-span-6 auth-hero-panel p-6 sm:p-12 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#bae6fd]">
-            <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div id="gateBrandBadge" class="w-10 h-10 rounded-xl bg-[#0284c7] text-white font-extrabold flex items-center justify-center shadow-sm">NA</div>
-                    <div>
-                        <div id="gateAgencyName" class="font-extrabold text-base text-[#0c4a6e]">NAgency CRM</div>
-                        <div class="text-[11px] font-semibold tracking-wider uppercase text-[#0369a1]">WORKSPACE BẢO MẬT NỘI BỘ</div>
-                    </div>
-                </div>
-                <span id="gateThemePill" class="px-3 py-1 rounded-full text-xs font-bold bg-white/85 text-[#0369a1] border border-[#7dd3fc]">Supabase Sync</span>
-            </div>
-
-            <div class="my-6 sm:my-8 rounded-2xl bg-white/95 border border-[#bae6fd] p-4 sm:p-5 shadow-md space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs font-bold text-[#0c4a6e]">NAgency CRM · Đồng bộ đa thiết bị qua Supabase &amp; Gmail OAuth</div>
-                    <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200">● Trực tuyến</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div class="rounded-xl bg-[#f0f9ff] border border-[#e0f2fe] p-3">
-                        <div class="text-[11px] font-semibold text-[#0369a1]">Hồ sơ Approved</div>
-                        <div class="text-sm font-extrabold text-[#0c4a6e] mt-1">Health · Life · PC</div>
-                    </div>
-                    <div class="rounded-xl bg-[#f0f9ff] border border-[#e0f2fe] p-3">
-                        <div class="text-[11px] font-semibold text-[#0369a1]">Phê duyệt Sale</div>
-                        <div class="text-sm font-extrabold text-[#0284c7] mt-1">Admin Portal</div>
-                    </div>
-                    <div class="rounded-xl bg-[#f0f9ff] border border-[#e0f2fe] p-3">
-                        <div class="text-[11px] font-semibold text-[#0369a1]">Tích hợp Gmail</div>
-                        <div class="text-sm font-extrabold text-[#0c4a6e] mt-1">GIS Token Client</div>
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[#0369a1]">
-                    <span class="px-2.5 py-1 rounded-full bg-[#e0f2fe] font-semibold">✓ Theo dõi Task &amp; lịch hẹn</span>
-                    <span class="px-2.5 py-1 rounded-full bg-[#e0f2fe] font-semibold">✓ Gửi &amp; lưu lịch sử Gmail</span>
-                    <span class="px-2.5 py-1 rounded-full bg-[#e0f2fe] font-semibold">✓ Chat nội bộ riêng tư (3 tháng)</span>
-                </div>
-            </div>
+<!-- AUTH GATE -->
+<div id="authScreen" class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
+    <div class="lg:col-span-5 bg-[#143829] text-white p-8 flex flex-col justify-between">
+        <div>
+            <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">NAgency Online CRM</div>
+            <h1 class="text-3xl font-extrabold mt-2">Supabase Cloud Sync</h1>
+            <p class="text-sm text-white/80 mt-2">Xác thực thật, RLS theo vai trò Admin/Sale, Realtime Chat và Storage cho tệp đính kèm.</p>
         </div>
-        <div class="lg:col-span-6 bg-white p-6 sm:p-12 flex flex-col justify-center">
-            <div class="w-full max-w-md mx-auto space-y-5">
-                <div class="flex items-center gap-2 p-1 rounded-xl bg-[#f1f5f9] border border-[#e2e8f0]">
-                    <button type="button" id="gateTabLoginBtn" onclick="setAuthGateMode('login')" class="flex-1 py-2 px-3 rounded-lg text-xs font-extrabold bg-white text-[#0f172a] shadow-sm cursor-pointer">Đăng nhập</button>
-                    <button type="button" id="gateTabRegisterBtn" onclick="setAuthGateMode('register')" class="flex-1 py-2 px-3 rounded-lg text-xs font-extrabold text-[#475569] cursor-pointer">Đăng ký Sale</button>
-                </div>
-                <div>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide bg-[#e0f2fe] text-[#0369a1]">● CỔNG ĐĂNG NHẬP BẢO MẬT</span>
-                    <h1 id="gateTitle" class="text-2xl sm:text-3xl font-extrabold text-[#0f172a] mt-3">Đăng nhập NAgency CRM</h1>
-                    <p id="gateSubtitle" class="text-sm text-[#475569] mt-1">Chỉ tài khoản <strong>Admin</strong> và các tài khoản <strong>Sale được Admin cấp phép</strong> mới có quyền truy cập hệ thống.</p>
-                </div>
-                <div class="space-y-3.5">
-                    <div>
-                        <label class="block text-xs font-bold text-[#1e293b] mb-1">Email công việc</label>
-                        <input id="gateEmailInput" type="email" class="field-input" placeholder="Nhập email công việc" onkeydown="if(event.key==='Enter')handleAuthGateSubmit()" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-[#1e293b] mb-1">Mật khẩu</label>
-                        <input id="gatePasswordInput" type="password" class="field-input" placeholder="Nhập mật khẩu Supabase Auth" onkeydown="if(event.key==='Enter')handleAuthGateSubmit()" />
-                    </div>
-                    <div id="gateNameRow" class="hidden">
-                        <label class="block text-xs font-bold text-[#1e293b] mb-1">Họ và tên nhân viên</label>
-                        <input id="gateNameInput" type="text" class="field-input" placeholder="Ví dụ: Khánh Linh" />
-                    </div>
-                    <div id="gateNoticeBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold border"></div>
-                    <button type="button" id="gateSubmitBtn" onclick="handleAuthGateSubmit()" class="w-full py-3 px-4 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer">
-                        <span id="gateSubmitText">Vào không gian làm việc</span> →
-                    </button>
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                        <button type="button" id="gateToggleModeBtn" onclick="toggleAuthGateMode()" class="font-bold text-[#0284c7] hover:underline cursor-pointer">Chưa có tài khoản? Đăng ký bằng Email</button>
-                        <button type="button" onclick="sendResetPasswordEmailFromGate()" class="font-semibold text-[#475569] hover:text-[#0284c7] cursor-pointer">Quên mật khẩu?</button>
-                        <span class="text-[#64748b] font-medium">Yêu cầu duyệt bởi Admin</span>
-                    </div>
-                </div>
-            </div>
+        <div class="rounded-xl bg-white/10 p-4 text-xs space-y-2">
+            <div class="font-bold text-amber-200">Cấu hình Supabase (lưu cục bộ trình duyệt)</div>
+            <input id="cfgUrl" class="field-input text-slate-900 text-xs" placeholder="https://xxxx.supabase.co" />
+            <input id="cfgKey" class="field-input text-slate-900 text-xs" placeholder="Supabase anon / publishable key" />
+            <button type="button" onclick="saveSupabaseConfig()" class="btn btn-accent w-full">Lưu cấu hình kết nối</button>
         </div>
     </div>
-
-    <div id="crmWorkspaceShell" class="hidden min-h-screen flex flex-col">
-        <div id="holidayTopGarland" class="holiday-top-garland" aria-hidden="true"></div>
-        <div class="flex-1 flex min-w-0">
-            <aside id="mainSidebar" class="sidebar flex flex-col justify-between p-2 sm:p-2.5 shrink-0">
-                <div class="space-y-4">
-                    <div class="flex items-center justify-between gap-1.5">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <div id="sidebarBrandBadge" class="w-8 h-8 rounded-lg bg-[#c95b28] text-white font-extrabold flex items-center justify-center shrink-0 text-xs">NA</div>
-                            <div class="brand-text font-extrabold text-xs text-white truncate">NAgency CRM</div>
-                        </div>
-                        <button type="button" onclick="toggleSidebar()" class="text-[11px] px-1.5 py-1 rounded bg-white/10 text-white cursor-pointer" title="Thu gọn/Mở rộng">☰</button>
-                    </div>
-                    <nav class="space-y-1">
-                        <button type="button" data-route="dashboard" onclick="navigateTo('dashboard')" class="nav-item"><span>🏠</span><span class="nav-label">Trang chủ</span></button>
-                        <button type="button" data-route="customers" onclick="navigateTo('customers')" class="nav-item active"><span>👥</span><span class="nav-label">Khách hàng</span></button>
-                        <button type="button" data-route="illustration" onclick="openIllustrationLink()" class="nav-item" title="Mở https://summary.5waysinsurance.com/"><span>📊</span><span class="nav-label">Bảng minh họa ↗</span></button>
-                        <button type="button" data-route="tasks" onclick="navigateTo('tasks')" class="nav-item"><span>✅</span><span class="nav-label">Task việc</span></button>
-                        <button type="button" data-route="gmail" onclick="navigateTo('gmail')" class="nav-item"><span>✉️</span><span class="nav-label">Gmail</span></button>
-                        <button type="button" data-route="chat" onclick="navigateTo('chat')" class="nav-item"><span>💬</span><span class="nav-label">Chat nội bộ</span></button>
-                        <button type="button" id="navSalesBtn" data-route="sales" onclick="navigateTo('sales')" class="nav-item"><span>🛡️</span><span class="nav-label">Phân quyền</span></button>
-                        <button type="button" data-route="settings" onclick="navigateTo('settings')" class="nav-item"><span>⚙️</span><span class="nav-label">Cài đặt</span></button>
-                    </nav>
-                </div>
-                <div class="pt-3 border-t border-white/15 space-y-2">
-                    <div class="sidebar-footer-text rounded-lg bg-white/10 p-2 text-[11px]">
-                        <div id="sidebarAccountName" class="font-bold text-white truncate">Admin</div>
-                        <div id="sidebarAccountRole" class="text-[10px] text-white/75 truncate">Admin</div>
-                    </div>
-                    <button type="button" onclick="openChangePasswordModal()" class="sidebar-footer-text w-full py-1.5 px-2 rounded-lg bg-white/10 text-white text-[11px] font-bold cursor-pointer">🔑 Đổi mật khẩu</button>
-                    <button type="button" onclick="logoutToGate()" class="w-full py-1.5 px-2 rounded-lg bg-white/10 text-white text-[11px] font-bold cursor-pointer">↪ Đăng xuất</button>
-                </div>
-            </aside>
-            <div class="flex-1 min-w-0 flex flex-col">
-                <header class="bg-white/95 border-b border-[#e6e2d8] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
-                    <div>
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">HỆ THỐNG NAGENCY CRM</div>
-                        <h2 id="headerPageTitle" class="text-lg sm:text-xl font-extrabold text-[#143829]">Trang chủ &amp; Thống kê</h2>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <button type="button" onclick="openChangePasswordModal()" class="btn btn-sm">🔑 Đổi mật khẩu</button>
-                        <button type="button" onclick="saveCrmStateToSupabase(false)" class="btn btn-primary btn-sm">☁️ Lưu DB</button>
-                        <button type="button" onclick="toggleChatDrawer()" class="btn btn-sm">💬 Chat nhỏ</button>
-                        <span id="headerSyncStatusBadge" class="badge bg-sky-50 text-sky-800 border border-sky-200">☁️ Supabase</span>
-                    </div>
-                </header>
-                <main id="mainContentArea" class="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-5 pb-24"></main>
+    <div class="lg:col-span-7 bg-white p-8 flex items-center justify-center">
+        <div class="w-full max-w-md space-y-4">
+            <div class="flex gap-2 p-1 rounded-xl bg-slate-100">
+                <button type="button" id="tabLogin" onclick="setMode('login')" class="flex-1 py-2 rounded-lg text-xs font-extrabold bg-white">Đăng nhập</button>
+                <button type="button" id="tabRegister" onclick="setMode('register')" class="flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-600">Đăng ký Sale</button>
             </div>
-        </div>
-
-        <div id="internalChatDock" class="chat-dock">
-            <div id="internalChatDrawer" class="chat-dock-panel">
-                <div class="px-3.5 py-2.5 bg-[#143829] text-white flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-xs font-extrabold truncate flex items-center gap-1.5">
-                            Chat nội bộ NAgency
-                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400" title="Trực tuyến — cập nhật tức thì"></span>
-                        </div>
-                        <div class="text-[10px] text-white/75 truncate">Tự động cập nhật · Tự xóa sau 3 tháng</div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="toggleChatDrawer(false);navigateTo('chat');" class="text-[10px] px-2 py-1 rounded bg-white/15 text-white cursor-pointer">Mở rộng</button>
-                        <button type="button" onclick="toggleChatDrawer(false)" class="text-xs px-1.5 py-0.5 rounded bg-white/15 text-white cursor-pointer">✕</button>
-                    </div>
-                </div>
-                <div class="px-3 py-2 bg-[#f3f5f4] border-b border-[#e6e2d8] flex items-center gap-1.5 text-[11px]">
-                    <select id="dockChatTargetSelect" class="field-select py-1 text-[11px] bg-white" onchange="_chatTargetEmail=this.value;renderChatDock();">
-                        <option value="ALL">📢 Chat chung (Admin &amp; Sale)</option>
-                    </select>
-                </div>
-                <div id="drawerChatMessages" class="flex-1 p-3 space-y-2 overflow-y-auto bg-[#faf9f5] text-xs"></div>
-                <div id="dockAttachmentPreview" class="hidden px-3 py-1.5 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-2 text-[11px] text-emerald-900">
-                    <span id="dockAttachmentName" class="truncate font-semibold"></span>
-                    <button type="button" onclick="clearChatAttachment('dock')" class="text-red-700 font-bold cursor-pointer">✕</button>
-                </div>
-                <div class="p-2 border-t border-[#e6e2d8] bg-white space-y-1.5">
-                    <div id="dockReplyBanner" class="hidden px-2 py-1 rounded bg-amber-50 border border-amber-200 text-[10px] text-amber-900 flex items-center justify-between gap-2">
-                        <span id="dockReplyText" class="truncate"></span>
-                        <button type="button" onclick="clearChatReply()" class="font-bold cursor-pointer">✕</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <label class="btn btn-sm px-2 cursor-pointer shrink-0" title="Gửi hình ảnh hoặc tài liệu">
-                            📎<input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" class="hidden" onchange="handleChatFileUpload(event,'dock')" />
-                        </label>
-                        <input id="drawerChatInput" type="text" class="field-input py-1.5 text-xs" placeholder="Nhập tin nhắn hoặc phản hồi..." onkeydown="if(event.key==='Enter')sendChatMessage('drawer')" />
-                        <button type="button" onclick="sendChatMessage('drawer')" class="btn btn-primary btn-sm shrink-0">Gửi</button>
-                    </div>
-                </div>
+            <div id="regNameWrap" class="hidden">
+                <label class="block text-xs font-bold mb-1">Họ và tên</label>
+                <input id="authName" class="field-input" placeholder="Ví dụ: Khánh Linh" />
             </div>
-            <button type="button" class="chat-dock-bar" onclick="toggleChatDrawer()" title="Mở Chat nội bộ">
-                <span class="text-sm leading-none">💬</span>
-                <span id="chatFabCount" class="px-1.5 py-0.5 rounded-full bg-[#c95b28] text-[10px] font-extrabold leading-none">0</span>
-            </button>
+            <div>
+                <label class="block text-xs font-bold mb-1">Email công việc</label>
+                <input id="authEmail" type="email" class="field-input" />
+            </div>
+            <div>
+                <label class="block text-xs font-bold mb-1">Mật khẩu</label>
+                <input id="authPass" type="password" class="field-input" />
+            </div>
+            <div id="authMsg" class="hidden text-xs p-3 rounded-xl border"></div>
+            <button type="button" onclick="submitAuth()" id="authSubmitBtn" class="btn btn-primary w-full py-3">Đăng nhập</button>
         </div>
     </div>
+</div>
 
-    <div id="changePasswordModal" class="modal-backdrop" onclick="if(event.target===this)closeChangePasswordModal()">
-        <div class="card w-full max-w-md p-6 space-y-4 text-xs">
-            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
-                <h3 class="text-base font-extrabold text-[#143829]">Đổi mật khẩu tài khoản</h3>
-                <button type="button" onclick="closeChangePasswordModal()" class="btn btn-sm">✕</button>
-            </div>
-            <form id="changePasswordForm" class="space-y-3" onsubmit="submitChangePasswordModal(event)">
-                <div>
-                    <label class="block font-bold mb-1">Mật khẩu mới (tối thiểu 6 ký tự)</label>
-                    <input id="newPasswordInput" type="password" minlength="6" required class="field-input" placeholder="Nhập mật khẩu mới" />
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Nhập lại mật khẩu mới</label>
-                    <input id="confirmPasswordInput" type="password" minlength="6" required class="field-input" placeholder="Xác nhận mật khẩu mới" />
-                </div>
-                <div id="changePasswordMsg" class="text-[11px] font-semibold text-[#5e6e65] min-h-[16px]"></div>
-                <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
-                    <button type="button" onclick="closeChangePasswordModal()" class="btn">Hủy</button>
-                    <button id="submitChangePasswordBtn" type="submit" class="btn btn-primary">Cập nhật mật khẩu</button>
-                </div>
-            </form>
+<!-- WORKSPACE -->
+<div id="appShell" class="hidden min-h-screen flex">
+    <aside class="w-56 bg-[#143829] text-white p-3 flex flex-col justify-between shrink-0">
+        <div class="space-y-3">
+            <div class="font-extrabold text-sm px-2 py-1">NAgency CRM</div>
+            <nav class="space-y-1">
+                <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item active">🏠 Tổng quan</button>
+                <button type="button" data-tab="customers" onclick="switchTab('customers')" class="nav-item">👥 Khách hàng</button>
+                <button type="button" data-tab="tasks" onclick="switchTab('tasks')" class="nav-item">✅ Task việc</button>
+                <button type="button" data-tab="chat" onclick="switchTab('chat')" class="nav-item">💬 Chat Realtime</button>
+                <button type="button" data-tab="emails" onclick="switchTab('emails')" class="nav-item">✉️ Gmail Log</button>
+                <button type="button" id="navAdmin" data-tab="admin" onclick="switchTab('admin')" class="nav-item hidden">🛡️ Phân quyền</button>
+            </nav>
         </div>
-    </div>
-
-    <div id="taskDetailModal" class="modal-backdrop" onclick="if(event.target===this)closeTaskDetailModal()">
-        <div id="taskDetailCard" class="card w-full max-w-xl p-6 space-y-4 text-xs"></div>
-    </div>
-
-    <div id="emailModal" class="modal-backdrop" onclick="if(event.target===this)closeEmailModal()">
-        <div class="card w-full max-w-lg p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
-                <h3 class="text-lg font-extrabold text-[#143829]">Soạn thư qua Gmail</h3>
-                <button type="button" onclick="closeEmailModal()" class="btn btn-sm">✕</button>
-            </div>
-            <div class="space-y-3 text-xs">
-                <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <div class="font-bold text-[#143829]">Trạng thái Gmail OAuth (GIS Token Client)</div>
-                        <div id="gmailOauthStatusText" class="text-[11px] text-[#5e6e65] truncate">Chưa kết nối — sẽ lưu lịch sử nội bộ.</div>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="connectGmailOAuthToken()" class="btn btn-sm bg-sky-50 border-sky-200 text-sky-900">🔗 Kết nối Gmail</button>
-                        <button type="button" onclick="disconnectGmailOAuthToken()" class="btn btn-sm">Ngắt</button>
-                    </div>
-                </div>
-                <div><label class="block font-bold mb-1">Người nhận</label><input id="mailToInput" type="email" class="field-input" /></div>
-                <div><label class="block font-bold mb-1">Tiêu đề</label><input id="mailSubjectInput" type="text" class="field-input" /></div>
-                <div><label class="block font-bold mb-1">Nội dung</label><textarea id="mailBodyInput" rows="4" class="field-textarea"></textarea></div>
-            </div>
-            <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
-                <button type="button" onclick="closeEmailModal()" class="btn">Đóng</button>
-                <button type="button" onclick="sendEmailMessage()" class="btn btn-primary">Gửi &amp; Lưu lịch sử</button>
-            </div>
+        <div class="space-y-2 border-t border-white/15 pt-3 text-xs">
+            <div id="meInfo" class="px-2 truncate"></div>
+            <button type="button" onclick="signOut()" class="btn w-full text-slate-900">Đăng xuất</button>
         </div>
-    </div>
+    </aside>
+    <main class="flex-1 p-6 max-w-6xl mx-auto space-y-4">
+        <div class="flex items-center justify-between">
+            <h2 id="pageTitle" class="text-xl font-extrabold text-[#143829]">Tổng quan</h2>
+            <span id="cloudBadge" class="text-xs px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">● Cloud Connected</span>
+        </div>
+        <div id="viewArea" class="space-y-4 text-xs"></div>
+    </main>
+</div>
 
-    <script>
-        const SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const SUPABASE_ANON_KEY = "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
-        const CRM_STATE_ROW_ID = "default";
-        const DEFAULT_ADMIN_EMAIL = "namduy.nguyen2511@gmail.com";
-        const ADMIN_EMAIL = DEFAULT_ADMIN_EMAIL;
+<script>
+const CFG_URL_KEY = "nagency_sb_url";
+const CFG_KEY_KEY = "nagency_sb_key";
+const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 
-        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-        });
+let sb = null;
+let authMode = "login";
+let activeTab = "dashboard";
+let meProfile = null;
+let profiles = [];
+let customers = [];
+let tasks = [];
+let emails = [];
+let chats = [];
+let settings = { agency_name: "NAgency Insurance", gmail_client_id: "" };
+let chatTargetId = "ALL";
+let gmailMemoryToken = ""; // Chỉ giữ trong RAM, không lưu localStorage
+let chatChannel = null;
 
-        const STORAGE_KEY = "nagency_crm_state_v1";
-        const SHARED_PORTAL_KEY = "nagency_crm_shared_portal_v1";
-        const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
-        const GMAIL_OAUTH_STORAGE_KEY = "nagency_crm_gmail_oauth_v1";
-        const GMAIL_CLIENT_ID_STORAGE_KEY = "nagency_crm_gmail_client_id_v1";
-        const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
-        const GMAIL_OAUTH_SESSIONS_KEY = "nagency_crm_gmail_oauth_sessions_v1";
-        const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+const toast = (msg) => {
+    const el = document.createElement("div");
+    el.className = "toast"; el.textContent = msg;
+    document.getElementById("toastBox").appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+};
 
-        const _chatBroadcastChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("nagency_crm_chat_channel") : null;
+function initSupabaseClient() {
+    const url = (localStorage.getItem(CFG_URL_KEY) || "").trim();
+    const key = (localStorage.getItem(CFG_KEY_KEY) || "").trim();
+    document.getElementById("cfgUrl").value = url;
+    document.getElementById("cfgKey").value = key;
+    if (!url || !key || !window.supabase) return null;
+    sb = window.supabase.createClient(url, key);
+    return sb;
+}
 
-        const THEME_PRESETS = {
-            default: { label: "Mặc định NAgency", bg: "#f6f4ef", text: "#1b2a22", primary: "#143829", accent: "#c95b28", bannerStart: "#163b2d", bannerEnd: "#143829", bannerText: "#ffffff" },
-            spring: { label: "Mùa Xuân", bg: "#f2fbf5", text: "#143829", primary: "#14532d", accent: "#db2777", bannerStart: "#14532d", bannerEnd: "#166534", bannerText: "#ffffff" },
-            summer: { label: "Mùa Hạ", bg: "#eff8ff", text: "#0f172a", primary: "#0c4a6e", accent: "#0284c7", bannerStart: "#0c4a6e", bannerEnd: "#0369a1", bannerText: "#ffffff" },
-            autumn: { label: "Mùa Thu", bg: "#fdf6ee", text: "#2c1810", primary: "#7c2d12", accent: "#d97706", bannerStart: "#7c2d12", bannerEnd: "#9a3412", bannerText: "#ffffff" },
-            winter: { label: "Mùa Đông", bg: "#f1f5f9", text: "#0f172a", primary: "#1e293b", accent: "#3b82f6", bannerStart: "#0f172a", bannerEnd: "#1e3a8a", bannerText: "#ffffff" },
-            "vn-holiday": { label: "Mùa lễ VN (Tết)", bg: "#fff7ed", text: "#3b0a0a", primary: "#7f1d1d", accent: "#eab308", bannerStart: "#7f1d1d", bannerEnd: "#991b1b", bannerText: "#fef08a" },
-            "us-holiday": { label: "Mùa lễ Mỹ", bg: "#f6f4ef", text: "#1b2a22", primary: "#143829", accent: "#dc2626", bannerStart: "#143829", bannerEnd: "#1f543e", bannerText: "#ffffff" }
-        };
-        const HOLIDAY_PRESETS = {
-            christmas: { label: "Giáng sinh & Năm mới", badge: "SEASONAL WORKSPACE", pill: "HOLIDAY EDITION", headline: "Chào mừng mùa lễ hội — NAgency CRM", subline: "Quản lý hồ sơ khách hàng, nhắc lịch Task và gửi Gmail trực tiếp." },
-            tet: { label: "Tết Nguyên Đán", badge: "XUÂN AN KHANG", pill: "TẾT EDITION", headline: "Chúc mừng năm mới — Vạn sự hanh thông", subline: "Tăng tốc chăm sóc khách hàng và chốt hợp đồng đầu năm." },
-            thanksgiving: { label: "Lễ Tạ Ơn", badge: "TRI ÂN KHÁCH HÀNG", pill: "THANKSGIVING", headline: "Gửi lời tri ân sâu sắc tới khách hàng", subline: "Rà soát quyền lợi tái tục và lịch hẹn cuối năm." }
-        };
+function saveSupabaseConfig() {
+    const url = document.getElementById("cfgUrl").value.trim();
+    const key = document.getElementById("cfgKey").value.trim();
+    if (!url || !key) return toast("Nhập đủ Supabase URL và Key.");
+    localStorage.setItem(CFG_URL_KEY, url);
+    localStorage.setItem(CFG_KEY_KEY, key);
+    initSupabaseClient();
+    toast("Đã lưu cấu hình Supabase.");
+}
 
-        let _authGateMode = "login";
-        let _gmailFolder = "sent";
-        let _gmailAccessToken = "";
-        let _gmailTokenExpiresAt = 0;
-        let _gmailConnectedEmail = "";
-        let _customerSearchQuery = "";
-        let _customerFilterState = "ALL";
-        let _customerFilterPurpose = "ALL";
-        let _customerQuickFilter = "all";
-        let _customerCompactView = false;
-        let _taskFilterStatus = "all";
-        let _gmailDirectEmailDraft = "";
-        let _appearanceDraft = null;
-        let _editingCustomerId = null;
-        let _formRelatedCustomerIds = [];
-        let _highlightedCustomerId = null;
-        let _noteFilterCustomerEmail = "ALL";
-        let _noteNameSearchQuery = "";
-        let _selectedTaskId = null;
-        let _chatDrawerOpen = false;
-        let _chatTargetEmail = "ALL";
-        let _chatReplyTo = null;
-        let _chatPendingAttachment = { dock: null, page: null };
-        let _supabaseSession = null;
-        let _supabaseProfile = null;
-        let _isBootstrappingAuth = false;
-        let _saveCloudTimer = null;
+function setMode(m) {
+    authMode = m;
+    document.getElementById("regNameWrap").classList.toggle("hidden", m !== "register");
+    document.getElementById("authSubmitBtn").textContent = m === "register" ? "Gửi đăng ký Sale" : "Đăng nhập";
+    document.getElementById("tabLogin").className = m === "login" ? "flex-1 py-2 rounded-lg text-xs font-extrabold bg-white" : "flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-600";
+    document.getElementById("tabRegister").className = m === "register" ? "flex-1 py-2 rounded-lg text-xs font-extrabold bg-white" : "flex-1 py-2 rounded-lg text-xs font-extrabold text-slate-600";
+}
 
-        function createDefaultState() {
-            const nowMs = Date.now();
-            const today = new Date();
-            const dPlus2 = new Date(today.getTime() + 2 * 86400000);
-            const mmdd = `${String(dPlus2.getMonth() + 1).padStart(2, "0")}-${String(dPlus2.getDate()).padStart(2, "0")}`;
-            return {
-                activeRoute: "dashboard",
-                sidebarCollapsed: false,
-                currentUser: null,
-                settings: { agencyName: "NAgency Insurance", gmailClientId: "" },
-                appearance: {
-                    themeKey: "default",
-                    holidayKey: "christmas",
-                    fontFamily: '"Be Vietnam Pro", "Inter", system-ui, sans-serif',
-                    bgColor: "#f6f4ef",
-                    textColor: "#1b2a22",
-                    primaryColor: "#143829",
-                    accentColor: "#c95b28",
-                    bannerBgStart: "#163b2d",
-                    bannerBgEnd: "#143829",
-                    bannerTextColor: "#ffffff",
-                    backgroundImage: "",
-                    topGarlandImage: "",
-                    bannerImage: "",
-                    showGarland: true,
-                    showBanner: true,
-                    badgeText: "SEASONAL WORKSPACE",
-                    pillText: "HOLIDAY EDITION",
-                    headlineText: "Chào mừng tới NAgency CRM",
-                    sublineText: "Theo dõi khách hàng, task việc và tích hợp Gmail trực tiếp."
-                },
-                gmailSession: { connected: false, email: "", connectedAt: "" },
-                accounts: [],
-                customers: [
-                    { id: 101, name: "Nguyễn Minh Anh", cellPhone: "408-555-0192", email: "minhanh@email.com", state: "CA", ssn: "", address: "", relatedCustomerIds: [], dob: `1992-${mmdd}`, purpose: "Health Care / ACA", approvalStatus: "approved_health_care", priority: "high", nextStepDate: new Date().toISOString().slice(0, 10), note: "Đang hoàn tất hồ sơ tái tục", ownerName: "Admin", ownerEmail: DEFAULT_ADMIN_EMAIL },
-                    { id: 102, name: "Trần Quốc Bảo", cellPhone: "714-555-0148", email: "quocbao@email.com", state: "TX", ssn: "", address: "", relatedCustomerIds: [], dob: "1988-08-19", purpose: "Life Insurance", approvalStatus: "approved_life", priority: "normal", nextStepDate: "", note: "Cần gửi bảng minh họa quyền lợi", ownerName: "Admin", ownerEmail: DEFAULT_ADMIN_EMAIL }
-                ],
-                tasks: [
-                    { id: "t-1", title: "Gọi xác nhận hồ sơ Nguyễn Minh Anh", detail: "Kiểm tra thu nhập ước tính ACA, xác nhận địa chỉ nhận thẻ và gửi lại Consent Form.", customerEmail: "minhanh@email.com", dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: DEFAULT_ADMIN_EMAIL }
-                ],
-                emails: [
-                    { id: "m-1", folder: "sent", provider: "local_log", from: DEFAULT_ADMIN_EMAIL, to: "minhanh@email.com", subject: "Chào mừng khách hàng NAgency", body: "Cảm ơn anh/chị đã tin tưởng NAgency CRM.", sentAt: "Hôm nay" }
-                ],
-                notes: [
-                    { id: "n-1", title: "Ghi chú nhanh đầu ngày", content: "Kiểm tra lại hồ sơ tái tục Health Care cho Nguyễn Minh Anh.", color: "#fef9c3", customerEmail: "minhanh@email.com", updatedAt: "Hôm nay" }
-                ],
-                chats: [
-                    { id: "c-1", senderName: "Admin", senderEmail: DEFAULT_ADMIN_EMAIL, recipientEmail: "ALL", isPrivate: false, text: "Chào cả team, nhớ cập nhật lịch hẹn và ghi chú khách hàng trước 17h nhé!", time: "Hôm nay", createdAtMs: nowMs }
-                ]
-            };
-        }
+function showAuthMsg(text, ok = false) {
+    const box = document.getElementById("authMsg");
+    box.className = `text-xs p-3 rounded-xl border ${ok ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`;
+    box.textContent = text;
+}
 
-        function pruneExpiredChats(list) {
-            const cutoff = Date.now() - CHAT_RETENTION_MS;
-            return (Array.isArray(list) ? list : []).filter((m) => {
-                if (!m) return false;
-                const ts = Number(m.createdAtMs);
-                return !Number.isFinite(ts) || ts <= 0 || ts >= cutoff;
-            });
-        }
+async function submitAuth() {
+    if (!sb && !initSupabaseClient()) return showAuthMsg("Chưa cấu hình Supabase URL & Key.");
+    const email = document.getElementById("authEmail").value.trim().toLowerCase();
+    const password = document.getElementById("authPass").value;
+    const fullName = document.getElementById("authName").value.trim();
+    if (!email || !password) return showAuthMsg("Vui lòng nhập email và mật khẩu.");
 
-        let state = (() => {
-            const fb = createDefaultState();
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return fb;
-                const p = JSON.parse(raw);
-                return {
-                    ...fb,
-                    ...p,
-                    settings: { ...fb.settings, ...(p.settings || {}) },
-                    appearance: { ...fb.appearance, ...(p.appearance || {}) },
-                    gmailSession: { ...fb.gmailSession, ...(p.gmailSession || {}) },
-                    customers: Array.isArray(p.customers) ? p.customers : fb.customers,
-                    tasks: Array.isArray(p.tasks) ? p.tasks : fb.tasks,
-                    emails: Array.isArray(p.emails) ? p.emails : fb.emails,
-                    notes: Array.isArray(p.notes) ? p.notes : fb.notes,
-                    chats: pruneExpiredChats(p.chats || fb.chats)
-                };
-            } catch (_) { return fb; }
-        })();
+    if (authMode === "register") {
+        const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        if (error) return showAuthMsg(error.message);
+        return showAuthMsg("Đăng ký thành công. Vui lòng chờ Admin cấp phép trong bảng profiles.", true);
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return showAuthMsg(error.message);
+    await bootstrapSession();
+}
 
-        function setSyncBadge(text, tone = "ok") {
-            const el = document.getElementById("headerSyncStatusBadge");
-            if (!el) return;
-            el.textContent = text;
-            const map = {
-                ok: "badge bg-emerald-50 text-emerald-800 border border-emerald-200",
-                busy: "badge bg-sky-50 text-sky-800 border border-sky-200",
-                warn: "badge bg-amber-50 text-amber-800 border border-amber-200"
-            };
-            el.className = map[tone] || map.ok;
-        }
+async function signOut() {
+    gmailMemoryToken = "";
+    if (chatChannel) { sb.removeChannel(chatChannel); chatChannel = null; }
+    if (sb) await sb.auth.signOut();
+    meProfile = null;
+    document.getElementById("appShell").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
+}
 
-        function buildCrmPayloadSnapshot() {
-            return {
-                settings: state.settings,
-                appearance: state.appearance,
-                customers: state.customers,
-                tasks: state.tasks,
-                emails: state.emails,
-                notes: state.notes,
-                chats: pruneExpiredChats(state.chats)
-            };
-        }
+async function bootstrapSession() {
+    if (!sb) return;
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session?.user) return;
 
-        function saveState(syncRemote = true) {
-            try {
-                state.chats = pruneExpiredChats(state.chats);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                localStorage.setItem(SHARED_PORTAL_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), ...buildCrmPayloadSnapshot() }));
-                if (_chatBroadcastChannel) {
-                    _chatBroadcastChannel.postMessage({ type: "CHAT_UPDATED", chats: state.chats });
-                }
-            } catch (_) {}
-            if (syncRemote && _supabaseSession && _supabaseProfile?.status === "approved") {
-                clearTimeout(_saveCloudTimer);
-                setSyncBadge("⏳ Chờ lưu...", "busy");
-                _saveCloudTimer = setTimeout(() => saveCrmStateToSupabase(true), 700);
+    const { data: prof, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+    if (error || !prof) return showAuthMsg("Không tìm thấy hồ sơ nhân viên.");
+    if (!prof.approved && prof.role !== "admin") {
+        await sb.auth.signOut();
+        return showAuthMsg("Tài khoản Sale đang chờ Admin phê duyệt.");
+    }
+    meProfile = prof;
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("appShell").classList.remove("hidden");
+    document.getElementById("meInfo").textContent = `${prof.full_name} (${prof.role})`;
+    document.getElementById("navAdmin").classList.toggle("hidden", prof.role !== "admin");
+
+    await loadAllData();
+    subscribeRealtime();
+    render();
+}
+
+async function loadAllData() {
+    const [cRes, tRes, eRes, chRes, sRes] = await Promise.all([
+        sb.from("customers").select("*").order("created_at", { ascending: false }),
+        sb.from("tasks").select("*").order("created_at", { ascending: false }),
+        sb.from("emails").select("*").order("sent_at", { ascending: false }),
+        sb.from("chats").select("*").order("created_at", { ascending: true }).limit(200),
+        sb.from("workspace_settings").select("*").eq("id", 1).single()
+    ]);
+    customers = cRes.data || [];
+    tasks = tRes.data || [];
+    emails = eRes.data || [];
+    chats = chRes.data || [];
+    if (sRes.data) settings = sRes.data;
+    if (meProfile.role === "admin") {
+        const pRes = await sb.from("profiles").select("*").order("created_at", { ascending: true });
+        profiles = pRes.data || [];
+    }
+}
+
+function subscribeRealtime() {
+    if (chatChannel) sb.removeChannel(chatChannel);
+    chatChannel = sb.channel("nagency-realtime")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "chats" }, (payload) => {
+            chats.push(payload.new);
+            if (activeTab === "chat") render();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, async () => {
+            if (meProfile?.role === "admin") {
+                const { data } = await sb.from("profiles").select("*");
+                profiles = data || [];
+                if (activeTab === "admin") render();
             }
-        }
+        })
+        .subscribe();
+}
 
-        async function loadCrmStateFromSupabase() {
-            if (!_supabaseSession?.access_token) return;
-            setSyncBadge("⏳ Đang tải...", "busy");
-            const { data, error } = await supabaseClient
-                .from("crm_state")
-                .select("payload, updated_at")
-                .eq("id", CRM_STATE_ROW_ID)
-                .maybeSingle();
+function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll(".nav-item[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    render();
+}
 
-            if (error) {
-                setSyncBadge("⚠️ Lỗi tải DB", "warn");
-                showToast(`Lỗi đọc crm_state: ${error.message}`);
-                return;
-            }
-            if (data?.payload && typeof data.payload === "object") {
-                const fb = createDefaultState();
-                const p = data.payload;
-                state.settings = { ...fb.settings, ...(p.settings || {}) };
-                state.appearance = { ...fb.appearance, ...(p.appearance || {}) };
-                if (Array.isArray(p.customers)) state.customers = p.customers;
-                if (Array.isArray(p.tasks)) state.tasks = p.tasks;
-                if (Array.isArray(p.emails)) state.emails = p.emails;
-                if (Array.isArray(p.notes)) state.notes = p.notes;
-                if (Array.isArray(p.chats)) state.chats = pruneExpiredChats(p.chats);
-                saveState(false);
-            }
-            setSyncBadge("☁️ Đã đồng bộ Supabase", "ok");
-        }
+async function uploadChatFile(file) {
+    if (!file) return null;
+    if (file.size > 5 * 1024 * 1024) { toast("File tối đa 5MB."); return null; }
+    const path = `${meProfile.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+    const { error } = await sb.storage.from("chat-attachments").upload(path, file, { upsert: false });
+    if (error) { toast("Upload thất bại: " + error.message); return null; }
+    const { data } = await sb.storage.from("chat-attachments").createSignedUrl(path, 3600);
+    return { name: file.name, path, url: data?.signedUrl || "", isImage: file.type.startsWith("image/") };
+}
 
-        async function saveCrmStateToSupabase(silent = false) {
-            if (!_supabaseSession?.access_token || _supabaseProfile?.status !== "approved") {
-                if (!silent) showToast("Chưa có phiên đăng nhập hợp lệ.");
-                return;
-            }
-            setSyncBadge("⏳ Đang lưu...", "busy");
-            const payload = buildCrmPayloadSnapshot();
-            const { error } = await supabaseClient
-                .from("crm_state")
-                .upsert({ id: CRM_STATE_ROW_ID, payload }, { onConflict: "id" });
+async function addCustomer() {
+    const name = document.getElementById("cName").value.trim();
+    const email = document.getElementById("cEmail").value.trim();
+    const stateCode = document.getElementById("cState").value.trim().toUpperCase();
+    const ssnLast4 = document.getElementById("cSsn4").value.replace(/\D/g, "").slice(-4);
+    if (!name) return toast("Nhập tên khách hàng.");
+    const { data, error } = await sb.from("customers").insert({
+        owner_id: meProfile.id, name, email, state: stateCode, ssn_last4: ssnLast4,
+        purpose: document.getElementById("cPurpose").value.trim() || "Health Care / ACA"
+    }).select().single();
+    if (error) return toast(error.message);
+    customers.unshift(data);
+    render();
+    toast("Đã lưu khách hàng lên Cloud.");
+}
 
-            if (error) {
-                setSyncBadge("⚠️ Lỗi lưu DB", "warn");
-                if (!silent) showToast(`Lỗi ghi crm_state: ${error.message}`);
-                return;
-            }
-            setSyncBadge("☁️ Đã đồng bộ Supabase", "ok");
-            if (!silent) showToast("Đã lưu dữ liệu lên Supabase.");
-        }
+async function sendChat() {
+    const input = document.getElementById("chatInput");
+    const fileInput = document.getElementById("chatFile");
+    const text = input.value.trim();
+    const file = fileInput?.files?.[0];
+    if (!text && !file) return;
+    const attachment = file ? await uploadChatFile(file) : null;
+    const isPrivate = chatTargetId !== "ALL";
+    const { error } = await sb.from("chats").insert({
+        sender_id: meProfile.id,
+        recipient_id: isPrivate ? chatTargetId : null,
+        is_private: isPrivate,
+        text,
+        attachment
+    });
+    if (error) return toast(error.message);
+    input.value = "";
+    if (fileInput) fileInput.value = "";
+}
 
-        async function fetchApprovedProfile(userId) {
-            if (!userId) return null;
-            const { data: sessionData } = await supabaseClient.auth.getSession();
-            if (!sessionData?.session?.access_token) return null;
+async function toggleApprove(id, approved) {
+    const { error } = await sb.from("profiles").update({ approved: !approved }).eq("id", id);
+    if (error) return toast(error.message);
+    profiles = profiles.map((p) => p.id === id ? { ...p, approved: !approved } : p);
+    render();
+    toast("Đã cập nhật quyền.");
+}
 
-            const { data, error } = await supabaseClient
-                .from("profiles")
-                .select("id, email, full_name, role, status")
-                .eq("id", userId)
-                .maybeSingle();
+function render() {
+    const area = document.getElementById("viewArea");
+    const titles = { dashboard:"Tổng quan", customers:"Khách hàng", tasks:"Task việc", chat:"Chat Realtime", emails:"Gmail Log", admin:"Phân quyền" };
+    document.getElementById("pageTitle").textContent = titles[activeTab] || "CRM";
 
-            if (error || !data) return null;
-            return data;
-        }
-
-        async function loadProfilesForAdmin() {
-            if (!isAdminAccount() || !_supabaseSession?.access_token) return;
-            const { data, error } = await supabaseClient
-                .from("profiles")
-                .select("id, email, full_name, role, status")
-                .order("created_at", { ascending: false });
-
-            if (!error && Array.isArray(data)) {
-                state.accounts = data.map((p) => ({
-                    id: p.id,
-                    name: p.full_name || p.email,
-                    email: (p.email || "").toLowerCase(),
-                    role: p.role || "sale",
-                    approved: p.status === "approved",
-                    status: p.status || "pending"
-                }));
-            }
-        }
-
-        if (_chatBroadcastChannel) {
-            _chatBroadcastChannel.onmessage = (event) => {
-                if (event?.data?.type === "CHAT_UPDATED" && Array.isArray(event.data.chats)) {
-                    state.chats = pruneExpiredChats(event.data.chats);
-                    renderChatDock();
-                    if (state.activeRoute === "chat") render();
-                }
-            };
-        }
-
-        function getEffectiveAppearance() {
-            const base = createDefaultState().appearance;
-            return { ...base, ...(state.appearance || {}), ...(_appearanceDraft || {}) };
-        }
-
-        function applyGlobalAppearance() {
-            const app = getEffectiveAppearance();
-            const preset = THEME_PRESETS[app.themeKey] || THEME_PRESETS.default;
-            const root = document.documentElement;
-            root.style.setProperty("--bg-app", app.bgColor || preset.bg);
-            root.style.setProperty("--text-main", app.textColor || preset.text);
-            root.style.setProperty("--primary", app.primaryColor || preset.primary);
-            root.style.setProperty("--primary-hover", app.primaryColor || preset.primary);
-            root.style.setProperty("--bg-sidebar", app.primaryColor || preset.primary);
-            root.style.setProperty("--accent", app.accentColor || preset.accent);
-            root.style.setProperty("--accent-hover", app.accentColor || preset.accent);
-            root.style.setProperty("--font-crm", app.fontFamily || '"Be Vietnam Pro", "Inter", system-ui, sans-serif');
-            root.style.setProperty("--bg-image", app.backgroundImage ? `url("${app.backgroundImage}")` : "none");
-            root.style.setProperty("--garland-image", app.topGarlandImage ? `url("${app.topGarlandImage}")` : "none");
-            root.style.setProperty("--banner-bg-start", app.bannerBgStart || preset.bannerStart);
-            root.style.setProperty("--banner-bg-end", app.bannerBgEnd || preset.bannerEnd);
-            root.style.setProperty("--banner-text", app.bannerTextColor || preset.bannerText);
-
-            const garlandEl = document.getElementById("holidayTopGarland");
-            if (garlandEl) garlandEl.style.display = app.showGarland === false ? "none" : "block";
-
-            const agencyName = (state.settings?.agencyName || "NAgency CRM").trim();
-            const gateAgencyEl = document.getElementById("gateAgencyName");
-            if (gateAgencyEl) gateAgencyEl.textContent = agencyName;
-            const gatePill = document.getElementById("gateThemePill");
-            if (gatePill) gatePill.textContent = preset.label;
-        }
-
-        function openIllustrationLink() {
-            window.open(ILLUSTRATION_PORTAL_URL, "_blank", "noopener,noreferrer");
-            showToast("Đã mở Bảng minh họa (summary.5waysinsurance.com).");
-        }
-
-        function getUpcomingBirthdays(daysWindow = 5) {
-            const now = new Date();
-            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const items = [];
-            (state.customers || []).forEach((c) => {
-                const rawDob = String(c.dob || "").trim();
-                if (!rawDob) return;
-                const parts = rawDob.split("-");
-                if (parts.length < 2) return;
-                const month = Number(parts.length === 3 ? parts[1] : parts[0]);
-                const day = Number(parts.length === 3 ? parts[2] : parts[1]);
-                if (!month || !day || month < 1 || month > 12 || day < 1 || day > 31) return;
-                let nextBday = new Date(start.getFullYear(), month - 1, day);
-                if (nextBday < start) nextBday = new Date(start.getFullYear() + 1, month - 1, day);
-                const diffDays = Math.round((nextBday - start) / 86400000);
-                if (diffDays >= 0 && diffDays <= daysWindow) {
-                    const birthYear = parts.length === 3 ? Number(parts[0]) : null;
-                    const ageTurning = birthYear ? nextBday.getFullYear() - birthYear : null;
-                    items.push({ customer: c, diffDays, dateLabel: `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`, ageTurning });
-                }
-            });
-            return items.sort((a, b) => a.diffDays - b.diffDays);
-        }
-
-        function canUserViewChatMessage(msg, acc) {
-            if (!msg || !acc) return false;
-            const myEmail = String(acc.email || "").trim().toLowerCase();
-            const sender = String(msg.senderEmail || "").trim().toLowerCase();
-            const recipient = String(msg.recipientEmail || "ALL").trim().toLowerCase();
-            if (!msg.isPrivate || recipient === "all") return true;
-            return sender === myEmail || recipient === myEmail;
-        }
-
-        function getVisibleChatsForAccount(acc) {
-            state.chats = pruneExpiredChats(state.chats);
-            return (Array.isArray(state.chats) ? state.chats : []).filter((m) => canUserViewChatMessage(m, acc));
-        }
-
-        function getAccountNameByEmail(email) {
-            const key = String(email || "").trim().toLowerCase();
-            if (!key || key === "all") return "Chat chung";
-            const found = (state.accounts || []).find((a) => String(a.email || "").trim().toLowerCase() === key);
-            return found?.name || email;
-        }
-
-        function populateChatRecipientSelects(acc) {
-            const others = (state.accounts || []).filter((a) => String(a.email || "").trim().toLowerCase() !== String(acc?.email || "").trim().toLowerCase());
-            const optionsHtml = [
-                `<option value="ALL" ${_chatTargetEmail === "ALL" ? "selected" : ""}>📢 Chat chung (Admin &amp; Sale)</option>`,
-                ...others.map((a) => `<option value="${escapeHtml(a.email)}" ${String(_chatTargetEmail).toLowerCase() === String(a.email).toLowerCase() ? "selected" : ""}>🔒 Riêng: ${escapeHtml(a.name)} (${a.role === "admin" ? "Admin" : "Sale"})</option>`)
-            ].join("");
-            const dockSel = document.getElementById("dockChatTargetSelect");
-            if (dockSel) dockSel.innerHTML = optionsHtml;
-            const pageSel = document.getElementById("pageChatTargetSelect");
-            if (pageSel) pageSel.innerHTML = optionsHtml;
-        }
-
-        function toggleChatDrawer(forceOpen = null) {
-            _chatDrawerOpen = typeof forceOpen === "boolean" ? forceOpen : !_chatDrawerOpen;
-            document.getElementById("internalChatDrawer")?.classList.toggle("open", _chatDrawerOpen);
-            renderChatDock();
-            if (_chatDrawerOpen) setTimeout(() => document.getElementById("drawerChatInput")?.focus(), 50);
-        }
-
-        function setChatReply(msgId) {
-            const msg = (state.chats || []).find((m) => String(m.id) === String(msgId));
-            const acc = getCurrentAccount();
-            if (!msg || !canUserViewChatMessage(msg, acc)) return;
-            _chatReplyTo = { id: msg.id, senderName: msg.senderName || msg.senderEmail, text: msg.text || msg.attachment?.name || "Tệp đính kèm" };
-            const isPrivateMsg = Boolean(msg.isPrivate && String(msg.recipientEmail || "").toLowerCase() !== "all");
-            if (isPrivateMsg) {
-                const other = String(msg.senderEmail).toLowerCase() === String(acc.email).toLowerCase() ? msg.recipientEmail : msg.senderEmail;
-                _chatTargetEmail = other;
-            }
-            renderChatDock();
-            if (state.activeRoute === "chat") render();
-        }
-
-        function clearChatReply() { _chatReplyTo = null; renderChatDock(); if (state.activeRoute === "chat") render(); }
-
-        function handleChatFileUpload(event, source = "dock") {
-            const file = event?.target?.files?.[0];
-            if (!file) return;
-            if (file.size > 2.5 * 1024 * 1024) { showToast("Tệp tối đa 2.5MB để lưu ổn định trên CRM."); return; }
-            const reader = new FileReader();
-            reader.onload = () => {
-                const att = { name: file.name, size: file.size, type: file.type || "application/octet-stream", isImage: file.type.startsWith("image/"), dataUrl: String(reader.result || "") };
-                if (source === "dock") _chatPendingAttachment.dock = att;
-                else _chatPendingAttachment.page = att;
-                renderChatDock();
-                if (state.activeRoute === "chat") render();
-                showToast(`Đã đính kèm: ${file.name}`);
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function clearChatAttachment(source = "dock") {
-            if (source === "dock") _chatPendingAttachment.dock = null;
-            else _chatPendingAttachment.page = null;
-            renderChatDock();
-            if (state.activeRoute === "chat") render();
-        }
-
-        function renderChatMessageBubble(m, acc, isCompact = false) {
-            const mine = String(m.senderEmail || "").toLowerCase() === String(acc?.email || "").toLowerCase();
-            const isPrivate = Boolean(m.isPrivate && String(m.recipientEmail || "").toLowerCase() !== "all");
-            const targetLabel = isPrivate ? `🔒 Riêng → ${getAccountNameByEmail(m.recipientEmail)}` : "📢 Chung";
-            const att = m.attachment;
-            return `
-                <div class="rounded-2xl p-2.5 ${mine ? "bg-[#143829] text-white ml-7" : "bg-white border border-[#e6e2d8] text-[#1b2a22] mr-7"}">
-                    <div class="flex items-center justify-between gap-2 text-[10px] opacity-80 mb-1">
-                        <span class="font-extrabold truncate">${escapeHtml(m.senderName || m.senderEmail)} · <span class="font-semibold">${escapeHtml(targetLabel)}</span></span>
-                        <span class="shrink-0">${escapeHtml(m.time || "")}</span>
-                    </div>
-                    ${m.replyTo ? `<div class="mb-1.5 px-2 py-1 rounded-lg text-[10px] ${mine ? "bg-white/15 text-amber-100" : "bg-[#f3f5f4] text-[#475569]"} border-l-2 border-amber-400 truncate">↩ ${escapeHtml(m.replyTo.senderName)}: ${escapeHtml(m.replyTo.text)}</div>` : ""}
-                    ${m.text ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>` : ""}
-                    ${att ? (att.isImage
-                        ? `<a href="${att.dataUrl}" download="${escapeHtml(att.name)}" target="_blank"><img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="chat-msg-img" /></a>`
-                        : `<a href="${att.dataUrl}" download="${escapeHtml(att.name)}" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${mine ? "bg-white/15 text-white" : "bg-[#f3f5f4] text-[#143829]"}">📄 ${escapeHtml(att.name)}</a>`) : ""}
-                    <div class="mt-1 flex justify-end">
-                        <button type="button" class="text-[10px] underline opacity-80 hover:opacity-100 cursor-pointer" onclick="setChatReply('${escapeHtml(String(m.id))}')">${isCompact ? "Phản hồi" : "↩ Phản hồi"}</button>
-                    </div>
-                </div>`;
-        }
-
-        function renderChatDock() {
-            const acc = getCurrentAccount();
-            if (!acc) return;
-            populateChatRecipientSelects(acc);
-            const visibleAll = getVisibleChatsForAccount(acc);
-            const badge = document.getElementById("chatFabCount");
-            if (badge) badge.textContent = String(visibleAll.length);
-            const filtered = visibleAll.filter((m) => {
-                if (_chatTargetEmail === "ALL") return !m.isPrivate || String(m.recipientEmail || "").toLowerCase() === "all";
-                const target = String(_chatTargetEmail).toLowerCase();
-                const sender = String(m.senderEmail || "").toLowerCase();
-                const recipient = String(m.recipientEmail || "").toLowerCase();
-                const myEmail = String(acc.email || "").toLowerCase();
-                return m.isPrivate && ((sender === myEmail && recipient === target) || (sender === target && recipient === myEmail));
-            });
-            const box = document.getElementById("drawerChatMessages");
-            if (box) {
-                box.innerHTML = filtered.slice(-40).map((m) => renderChatMessageBubble(m, acc, true)).join("")
-                    || `<div class="text-center text-[#5e6e65] py-8">${_chatTargetEmail === "ALL" ? "Chưa có tin nhắn chung trong 3 tháng qua." : "Chưa có tin nhắn riêng với tài khoản này."}</div>`;
-                box.scrollTop = box.scrollHeight;
-            }
-            const attBox = document.getElementById("dockAttachmentPreview");
-            const attName = document.getElementById("dockAttachmentName");
-            if (attBox && attName) {
-                if (_chatPendingAttachment.dock) { attBox.classList.remove("hidden"); attName.textContent = `📎 ${_chatPendingAttachment.dock.name}`; }
-                else { attBox.classList.add("hidden"); attName.textContent = ""; }
-            }
-            const replyBanner = document.getElementById("dockReplyBanner");
-            const replyText = document.getElementById("dockReplyText");
-            if (replyBanner && replyText) {
-                if (_chatReplyTo) { replyBanner.classList.remove("hidden"); replyText.textContent = `↩ Đang phản hồi ${_chatReplyTo.senderName}: ${_chatReplyTo.text}`; }
-                else { replyBanner.classList.add("hidden"); replyText.textContent = ""; }
-            }
-        }
-
-        function sendChatMessage(source = "page") {
-            const acc = getCurrentAccount();
-            if (!acc) return;
-            const input = document.getElementById(source === "drawer" ? "drawerChatInput" : "pageChatInput");
-            const text = (input?.value || "").trim();
-            const att = source === "drawer" ? _chatPendingAttachment.dock : _chatPendingAttachment.page;
-            if (!text && !att) return;
-            const isPrivate = _chatTargetEmail && _chatTargetEmail !== "ALL";
-            const nowMs = Date.now();
-            state.chats = pruneExpiredChats(state.chats);
-            state.chats.push({
-                id: "chat-" + nowMs,
-                senderName: acc.name,
-                senderEmail: String(acc.email || "").toLowerCase(),
-                recipientEmail: isPrivate ? String(_chatTargetEmail).toLowerCase() : "ALL",
-                isPrivate: Boolean(isPrivate),
-                replyTo: _chatReplyTo ? { ..._chatReplyTo } : null,
-                attachment: att ? { ...att } : null,
-                text,
-                time: new Date(nowMs).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-                createdAtMs: nowMs
-            });
-            if (input) input.value = "";
-            if (source === "drawer") _chatPendingAttachment.dock = null;
-            else _chatPendingAttachment.page = null;
-            _chatReplyTo = null;
-            saveState(true);
-            renderChatDock();
-            if (state.activeRoute === "chat") render();
-        }
-
-        function getRelatedCustomers(customer) {
-            const ids = Array.isArray(customer?.relatedCustomerIds) ? customer.relatedCustomerIds.map(String) : [];
-            return state.customers.filter((c) => ids.includes(String(c.id)) && String(c.id) !== String(customer.id));
-        }
-
-        function jumpToRelatedCustomerProfile(customerId) {
-            const target = state.customers.find((c) => String(c.id) === String(customerId));
-            if (!target) { showToast("Không tìm thấy hồ sơ khách hàng liên quan."); return; }
-            _customerSearchQuery = ""; _customerFilterState = "ALL"; _customerFilterPurpose = "ALL"; _customerQuickFilter = "all";
-            _highlightedCustomerId = String(target.id);
-            state.activeRoute = "customers";
-            render(); openEditCustomerForm(target.id);
-            setTimeout(() => document.getElementById(`custRow_${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
-            setTimeout(() => { _highlightedCustomerId = null; }, 2600);
-            showToast(`Đã mở hồ sơ liên quan: ${target.name}`);
-        }
-
-        function renderFormRelatedTagsUI() {
-            const chipsBox = document.getElementById("qcRelatedChips");
-            const selectEl = document.getElementById("qcRelatedSelect");
-            if (!chipsBox || !selectEl) return;
-            const currentId = _editingCustomerId !== null ? String(_editingCustomerId) : null;
-            const selectedObjs = _formRelatedCustomerIds.map((id) => state.customers.find((c) => String(c.id) === String(id))).filter(Boolean);
-            chipsBox.innerHTML = selectedObjs.length
-                ? selectedObjs.map((rel) => `<span class="family-tag-chip"><button type="button" class="hover:underline cursor-pointer" onclick="jumpToRelatedCustomerProfile('${escapeHtml(String(rel.id))}')">👨‍👩‍👧 ${escapeHtml(rel.name)}</button><button type="button" class="ml-1 text-red-600 font-extrabold cursor-pointer" onclick="removeRelatedTagFromForm('${escapeHtml(String(rel.id))}')">✕</button></span>`).join("")
-                : `<span class="text-[11px] text-[#5e6e65]">Chưa gắn thẻ người thân / khách hàng liên quan.</span>`;
-            const candidates = state.customers.filter((c) => String(c.id) !== currentId && !_formRelatedCustomerIds.includes(String(c.id)));
-            selectEl.innerHTML = `<option value="">-- Chọn khách hàng cùng gia đình --</option>` + candidates.map((c) => `<option value="${escapeHtml(String(c.id))}">${escapeHtml(c.name)}${c.cellPhone ? ` · ${escapeHtml(c.cellPhone)}` : ""}${c.state ? ` (${escapeHtml(c.state)})` : ""}</option>`).join("");
-        }
-
-        function addRelatedTagToForm() {
-            const pickedId = String(document.getElementById("qcRelatedSelect")?.value || "").trim();
-            if (pickedId && !_formRelatedCustomerIds.includes(pickedId)) _formRelatedCustomerIds.push(pickedId);
-            renderFormRelatedTagsUI();
-        }
-
-        function removeRelatedTagFromForm(id) {
-            _formRelatedCustomerIds = _formRelatedCustomerIds.filter((x) => String(x) !== String(id));
-            renderFormRelatedTagsUI();
-        }
-
-        function openTaskDetailModal(taskId) {
-            _selectedTaskId = String(taskId);
-            const t = state.tasks.find((item) => String(item.id) === _selectedTaskId);
-            const card = document.getElementById("taskDetailCard");
-            if (!t || !card) return;
-            const cust = state.customers.find((c) => (c.email || "").toLowerCase() === (t.customerEmail || "").toLowerCase());
-            const relatedList = cust ? getRelatedCustomers(cust) : [];
-            card.innerHTML = `
-                <div class="flex items-start justify-between gap-3 border-b pb-3">
-                    <div><div class="text-[11px] font-bold uppercase text-[#5e6e65]">Chi tiết Task việc</div><h3 class="text-base font-extrabold text-[#143829] mt-0.5">${escapeHtml(t.title)}</h3></div>
-                    <button type="button" class="btn btn-sm" onclick="closeTaskDetailModal()">✕</button>
+    if (activeTab === "dashboard") {
+        area.innerHTML = `<div class="grid grid-cols-3 gap-4">
+            <div class="card p-4"><div class="text-slate-500">Khách hàng</div><div class="text-2xl font-extrabold">${customers.length}</div></div>
+            <div class="card p-4"><div class="text-slate-500">Task</div><div class="text-2xl font-extrabold">${tasks.length}</div></div>
+            <div class="card p-4"><div class="text-slate-500">Email log</div><div class="text-2xl font-extrabold">${emails.length}</div></div>
+        </div>`;
+    } else if (activeTab === "customers") {
+        area.innerHTML = `
+            <div class="card p-4 grid grid-cols-1 md:grid-cols-5 gap-2">
+                <input id="cName" class="field-input" placeholder="Họ tên" />
+                <input id="cEmail" class="field-input" placeholder="Email" />
+                <input id="cState" class="field-input" placeholder="Bang (FL, GA...)" />
+                <input id="cSsn4" class="field-input" placeholder="4 số cuối SSN" />
+                <button type="button" onclick="addCustomer()" class="btn btn-primary">+ Thêm</button>
+            </div>
+            <div class="card overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b bg-slate-50"><th class="p-3">Tên</th><th class="p-3">Email</th><th class="p-3">Bang</th><th class="p-3">SSN (4 cuối)</th></tr></thead><tbody>
+                ${customers.map((c) => `<tr class="border-b"><td class="p-3 font-bold">${esc(c.name)}</td><td class="p-3">${esc(c.email)}</td><td class="p-3">${esc(c.state)}</td><td class="p-3">${esc(c.ssn_last4)}</td></tr>`).join("")}
+            </tbody></table></div>`;
+    } else if (activeTab === "chat") {
+        const visible = chats.filter((m) => !m.is_private || m.sender_id === meProfile.id || m.recipient_id === meProfile.id);
+        area.innerHTML = `
+            <div class="card p-4 space-y-3">
+                <select class="field-select max-w-xs" onchange="chatTargetId=this.value;render();">
+                    <option value="ALL">📢 Chat chung</option>
+                    ${profiles.filter((p) => p.id !== meProfile.id).map((p) => `<option value="${p.id}" ${chatTargetId===p.id?"selected":""}>🔒 ${esc(p.full_name)}</option>`).join("")}
+                </select>
+                <div class="space-y-2 max-h-96 overflow-y-auto bg-slate-50 p-3 rounded-xl">
+                    ${visible.map((m) => `<div class="p-2.5 rounded-xl bg-white border">
+                        <div class="text-[11px] font-bold text-[#143829]">${m.is_private ? "🔒 Riêng" : "📢 Chung"} · ${new Date(m.created_at).toLocaleTimeString("vi-VN")}</div>
+                        <div>${esc(m.text)}</div>
+                        ${m.attachment?.url ? `<a href="${esc(m.attachment.url)}" target="_blank" class="text-sky-700 underline text-[11px]">📎 ${esc(m.attachment.name)}</a>` : ""}
+                    </div>`).join("")}
                 </div>
-                <div class="space-y-2.5">
-                    <div><label class="block font-bold mb-1">Nội dung chi tiết task</label><textarea id="taskDetailBodyInput" rows="3" class="field-textarea">${escapeHtml(t.detail || "")}</textarea></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div><label class="block font-bold mb-1">Hạn xử lý</label><input id="taskDetailDueInput" type="date" class="field-input" value="${escapeHtml(t.dueDate || "")}" /></div>
-                        <div><label class="block font-bold mb-1">Email khách hàng</label><input id="taskDetailEmailInput" type="email" class="field-input" value="${escapeHtml(t.customerEmail || "")}" /></div>
-                    </div>
+                <div class="flex gap-2">
+                    <input id="chatFile" type="file" class="text-xs" />
+                    <input id="chatInput" class="field-input" placeholder="Nhập tin nhắn..." onkeydown="if(event.key==='Enter')sendChat()" />
+                    <button type="button" onclick="sendChat()" class="btn btn-primary">Gửi</button>
                 </div>
-                <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3.5 space-y-1.5">
-                    <div class="font-extrabold text-[#143829]">Hồ sơ khách hàng liên kết</div>
-                    ${cust ? `
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                            <div><strong>Họ tên:</strong> ${escapeHtml(cust.name)}</div>
-                            <div><strong>SĐT:</strong> ${escapeHtml(cust.cellPhone || "—")}</div>
-                            <div><strong>Email:</strong> ${escapeHtml(cust.email || "—")}</div>
-                            <div><strong>Bang / Mục đích:</strong> ${escapeHtml(cust.state || "—")} · ${escapeHtml(cust.purpose || "—")}</div>
-                            <div><strong>SSN:</strong> ${escapeHtml(cust.ssn || "—")}</div>
-                            <div><strong>Trạng thái:</strong> ${escapeHtml(cust.approvalStatus || "pending")}</div>
-                            <div class="sm:col-span-2"><strong>Địa chỉ:</strong> ${escapeHtml(cust.address || "—")}</div>
-                            <div><strong>Phụ trách:</strong> ${escapeHtml(cust.ownerName || "—")}</div>
-                        </div>
-                        ${relatedList.length ? `<div class="pt-1 flex flex-wrap items-center gap-1 text-[11px]"><strong>Gia đình:</strong> ${relatedList.map((r) => `<button type="button" class="family-tag-chip" onclick="closeTaskDetailModal();jumpToRelatedCustomerProfile('${escapeHtml(String(r.id))}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div>` : ""}
-                        <div class="text-[11px] text-[#5e6e65] pt-1"><strong>Ghi chú khách:</strong> ${escapeHtml(cust.note || "Chưa có ghi chú")}</div>
-                    ` : `<div class="text-[11px] text-[#5e6e65]">Chưa tìm thấy hồ sơ khách hàng khớp với email này.</div>`}
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                    <button type="button" class="btn btn-sm" onclick="toggleTaskDone('${escapeHtml(String(t.id))}');openTaskDetailModal('${escapeHtml(String(t.id))}');">${t.done ? "Mở lại task" : "Đánh dấu hoàn tất"}</button>
-                    <div class="flex gap-2">
-                        ${cust?.email ? `<button type="button" class="btn btn-accent btn-sm" onclick="closeTaskDetailModal();openEmailModal('${escapeHtml(cust.email)}','Trao đổi hồ sơ — ${escapeHtml(cust.name)}')">✉️ Gửi Gmail</button>` : ""}
-                        <button type="button" class="btn btn-primary btn-sm" onclick="saveTaskDetailModal()">Lưu chi tiết</button>
-                    </div>
-                </div>`;
-            document.getElementById("taskDetailModal")?.classList.add("open");
-        }
-        function closeTaskDetailModal() { _selectedTaskId = null; document.getElementById("taskDetailModal")?.classList.remove("open"); }
-        function saveTaskDetailModal() {
-            const t = state.tasks.find((item) => String(item.id) === String(_selectedTaskId));
-            if (!t) return;
-            t.detail = (document.getElementById("taskDetailBodyInput")?.value || "").trim();
-            t.dueDate = (document.getElementById("taskDetailDueInput")?.value || "").trim();
-            t.customerEmail = (document.getElementById("taskDetailEmailInput")?.value || "").trim();
-            saveState(true); closeTaskDetailModal(); render(); showToast("Đã lưu chi tiết task.");
-        }
+            </div>`;
+    } else if (activeTab === "admin" && meProfile.role === "admin") {
+        area.innerHTML = `<div class="card p-4 space-y-2">
+            ${profiles.map((p) => `<div class="flex items-center justify-between py-2 border-b">
+                <div><strong>${esc(p.full_name)}</strong> · ${esc(p.email)} · <span class="uppercase">${esc(p.role)}</span></div>
+                ${p.role !== "admin" ? `<button type="button" onclick="toggleApprove('${p.id}',${p.approved})" class="btn">${p.approved ? "Khóa quyền" : "Cấp phép"}</button>` : ""}
+            </div>`).join("")}
+        </div>`;
+    } else {
+        area.innerHTML = `<div class="card p-4 text-slate-500">Đang hiển thị ${emails.length} bản ghi email &amp; ${tasks.length} task từ Supabase.</div>`;
+    }
+}
 
-        function openChangePasswordModal() {
-            const form = document.getElementById("changePasswordForm");
-            const msg = document.getElementById("changePasswordMsg");
-            if (form) form.reset();
-            if (msg) msg.textContent = "";
-            document.getElementById("changePasswordModal")?.classList.add("open");
-        }
-        function closeChangePasswordModal() { document.getElementById("changePasswordModal")?.classList.remove("open"); }
-
-        async function submitChangePasswordModal(e) {
-            e.preventDefault();
-            const pw = document.getElementById("newPasswordInput")?.value || "";
-            const cpw = document.getElementById("confirmPasswordInput")?.value || "";
-            const msg = document.getElementById("changePasswordMsg");
-            const btn = document.getElementById("submitChangePasswordBtn");
-            if (pw.length < 6) { if (msg) msg.textContent = "Mật khẩu mới cần tối thiểu 6 ký tự."; return; }
-            if (pw !== cpw) { if (msg) msg.textContent = "Mật khẩu nhập lại không khớp."; return; }
-
-            const { data: sessionData } = await supabaseClient.auth.getSession();
-            if (!sessionData?.session) { if (msg) msg.textContent = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."; return; }
-
-            if (btn) btn.disabled = true;
-            if (msg) msg.textContent = "Đang cập nhật mật khẩu...";
-            const { error } = await supabaseClient.auth.updateUser({ password: pw });
-            if (btn) btn.disabled = false;
-
-            if (error) { if (msg) msg.textContent = `Lỗi: ${error.message}`; return; }
-            if (msg) msg.textContent = "Đổi mật khẩu thành công.";
-            showToast("Đã đổi mật khẩu Supabase Auth.");
-            setTimeout(() => closeChangePasswordModal(), 700);
-        }
-
-        function setAuthGateMode(mode) {
-            _authGateMode = mode === "register" ? "register" : "login";
-            const isReg = _authGateMode === "register";
-            document.getElementById("gateNameRow")?.classList.toggle("hidden", !isReg);
-            document.getElementById("gateTitle").textContent = isReg ? "Đăng ký tài khoản Sale" : "Đăng nhập NAgency CRM";
-            document.getElementById("gateSubmitText").textContent = isReg ? "Gửi yêu cầu đăng ký" : "Vào không gian làm việc";
-            document.getElementById("gateToggleModeBtn").textContent = isReg ? "Đã có tài khoản? Quay lại Đăng nhập" : "Chưa có tài khoản? Đăng ký bằng Email";
-            const loginTab = document.getElementById("gateTabLoginBtn");
-            const regTab = document.getElementById("gateTabRegisterBtn");
-            if (loginTab && regTab) {
-                loginTab.className = isReg ? "flex-1 py-2 px-3 rounded-lg text-xs font-extrabold text-[#475569] cursor-pointer" : "flex-1 py-2 px-3 rounded-lg text-xs font-extrabold bg-white text-[#0f172a] shadow-sm cursor-pointer";
-                regTab.className = isReg ? "flex-1 py-2 px-3 rounded-lg text-xs font-extrabold bg-white text-[#0f172a] shadow-sm cursor-pointer" : "flex-1 py-2 px-3 rounded-lg text-xs font-extrabold text-[#475569] cursor-pointer";
-            }
-            setGateNotice("");
-        }
-        function toggleAuthGateMode() { setAuthGateMode(_authGateMode === "login" ? "register" : "login"); }
-        function getCurrentAccount() {
-            if (!_supabaseProfile) return null;
-            return {
-                id: _supabaseProfile.id,
-                name: _supabaseProfile.full_name || _supabaseProfile.email,
-                email: String(_supabaseProfile.email || "").toLowerCase(),
-                role: _supabaseProfile.role || "sale",
-                approved: _supabaseProfile.status === "approved",
-                status: _supabaseProfile.status || "pending"
-            };
-        }
-        function isAdminAccount() { return getCurrentAccount()?.role === "admin"; }
-
-        function setGateNotice(msg, tone = "info") {
-            const box = document.getElementById("gateNoticeBox"); if (!box) return;
-            if (!msg) { box.className = "hidden"; box.textContent = ""; return; }
-            const tones = { error: "bg-red-50 text-red-700 border-red-200", success: "bg-emerald-50 text-emerald-800 border-emerald-200", info: "bg-sky-50 text-sky-800 border-sky-200" };
-            box.className = `rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${tones[tone] || tones.info}`; box.textContent = msg;
-        }
-
-        async function handleAuthGateSubmit() {
-            const email = (document.getElementById("gateEmailInput")?.value || "").trim().toLowerCase();
-            const pass = (document.getElementById("gatePasswordInput")?.value || "").trim();
-            const name = (document.getElementById("gateNameInput")?.value || "").trim();
-            const btn = document.getElementById("gateSubmitBtn");
-            if (!email || !pass) { setGateNotice("Vui lòng nhập đầy đủ Email và Mật khẩu.", "error"); return; }
-            if (btn) btn.disabled = true;
-            try {
-                if (_authGateMode === "register") {
-                    if (!name) { setGateNotice("Vui lòng nhập Họ và tên nhân viên.", "error"); return; }
-                    const { error } = await supabaseClient.auth.signUp({
-                        email,
-                        password: pass,
-                        options: { data: { full_name: name }, emailRedirectTo: window.location.origin }
-                    });
-                    if (error) { setGateNotice(`Đăng ký thất bại: ${error.message}`, "error"); return; }
-                    setGateNotice("Đã gửi yêu cầu đăng ký! Vui lòng xác nhận email (nếu có) và chờ Admin cấp phép.", "success");
-                    return;
-                }
-
-                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
-                if (error || !data?.session) {
-                    setGateNotice(error?.message === "Invalid login credentials" ? "Email hoặc mật khẩu không chính xác." : (error?.message || "Không thể đăng nhập."), "error");
-                    return;
-                }
-                await bootstrapAuth(data.session);
-            } finally {
-                if (btn) btn.disabled = false;
-            }
-        }
-
-        async function sendResetPasswordEmailFromGate() {
-            const email = (document.getElementById("gateEmailInput")?.value || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
-            const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-            setGateNotice(error ? `Lỗi gửi mail: ${error.message}` : `Đã gửi liên kết đặt lại mật khẩu tới ${email}.`, error ? "error" : "success");
-        }
-
-        async function bootstrapAuth(sessionOverride = null) {
-            if (_isBootstrappingAuth) return;
-            _isBootstrappingAuth = true;
-            try {
-                let session = sessionOverride;
-                if (!session) {
-                    const { data } = await supabaseClient.auth.getSession();
-                    session = data?.session ?? null;
-                }
-                if (!session?.user?.id || !session?.access_token) {
-                    _supabaseSession = null;
-                    _supabaseProfile = null;
-                    syncShellVisibility();
-                    return;
-                }
-
-                const profile = await fetchApprovedProfile(session.user.id);
-                if (!profile || profile.status !== "approved") {
-                    _supabaseSession = null;
-                    _supabaseProfile = null;
-                    await supabaseClient.auth.signOut();
-                    syncShellVisibility();
-                    setGateNotice(!profile ? "Không tìm thấy hồ sơ tài khoản trên hệ thống." : `Tài khoản đang ở trạng thái ${profile.status}.`, "error");
-                    return;
-                }
-
-                _supabaseSession = session;
-                _supabaseProfile = profile;
-                state.currentUser = { email: profile.email, name: profile.full_name || profile.email, role: profile.role };
-                await loadCrmStateFromSupabase();
-                if (profile.role === "admin") await loadProfilesForAdmin();
-                syncShellVisibility();
-            } finally {
-                _isBootstrappingAuth = false;
-            }
-        }
-
-        async function logoutToGate() {
-            _gmailAccessToken = ""; _gmailTokenExpiresAt = 0; _gmailConnectedEmail = "";
-            _chatReplyTo = null; _chatPendingAttachment = { dock: null, page: null };
-            _supabaseSession = null; _supabaseProfile = null; state.currentUser = null;
-            await supabaseClient.auth.signOut();
-            syncShellVisibility();
-        }
-
-        function toggleSidebar() { state.sidebarCollapsed = !state.sidebarCollapsed; syncShellVisibility(); }
-        function navigateTo(r) { state.activeRoute = r; render(); }
-
-        function syncShellVisibility() {
-            applyGlobalAppearance();
-            const acc = getCurrentAccount();
-            document.getElementById("authGateScreen")?.classList.toggle("hidden", Boolean(acc));
-            document.getElementById("crmWorkspaceShell")?.classList.toggle("hidden", !acc);
-            const emailInput = document.getElementById("gateEmailInput");
-            if (!acc && emailInput && !emailInput.value) emailInput.value = DEFAULT_ADMIN_EMAIL;
-            if (!acc) return;
-
-            state.chats = pruneExpiredChats(state.chats);
-            document.getElementById("mainSidebar")?.classList.toggle("collapsed", Boolean(state.sidebarCollapsed));
-            document.getElementById("sidebarAccountName").textContent = acc.name;
-            document.getElementById("sidebarAccountRole").textContent = acc.role === "admin" ? "Admin" : "Sale";
-            const navSales = document.getElementById("navSalesBtn");
-            if (navSales) navSales.style.display = acc.role === "admin" ? "flex" : "none";
-            document.getElementById("internalChatDrawer")?.classList.toggle("open", Boolean(_chatDrawerOpen));
-            restoreGmailSessionForCurrentAccount();
-            renderChatDock();
-            render();
-        }
-
-        function getGmailClientId() { try { return (localStorage.getItem(GMAIL_CLIENT_ID_STORAGE_KEY) || state.settings?.gmailClientId || "").trim(); } catch (_) { return (state.settings?.gmailClientId || "").trim(); } }
-        function setGmailClientId(id) { const clean = String(id || "").trim(); try { if (clean) localStorage.setItem(GMAIL_CLIENT_ID_STORAGE_KEY, clean); else localStorage.removeItem(GMAIL_CLIENT_ID_STORAGE_KEY); } catch (_) {} }
-        function hasValidGmailToken() { return Boolean(_gmailAccessToken && Date.now() < _gmailTokenExpiresAt - 15000); }
-        function loadGmailSessionsMap() { try { const raw = localStorage.getItem(GMAIL_OAUTH_SESSIONS_KEY); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === "object" ? parsed : {}; } catch (_) { return {}; } }
-        function saveGmailSessionForAccount(emailKey, session) { const key = String(emailKey || "").trim().toLowerCase(); if (!key) return; const map = loadGmailSessionsMap(); if (session) map[key] = session; else delete map[key]; try { localStorage.setItem(GMAIL_OAUTH_SESSIONS_KEY, JSON.stringify(map)); } catch (_) {} }
-        function restoreGmailSessionForCurrentAccount() {
-            const acc = getCurrentAccount(); const key = String(acc?.email || "").trim().toLowerCase(); const saved = key ? loadGmailSessionsMap()[key] : null;
-            if (saved && saved.accessToken && Date.now() < Number(saved.expiresAt || 0) - 15000) {
-                _gmailAccessToken = saved.accessToken; _gmailTokenExpiresAt = Number(saved.expiresAt || 0); _gmailConnectedEmail = saved.email || key;
-                state.gmailSession = { connected: true, email: _gmailConnectedEmail, connectedAt: saved.connectedAt || "" };
-            } else { _gmailAccessToken = ""; _gmailTokenExpiresAt = 0; _gmailConnectedEmail = ""; state.gmailSession = { connected: false, email: "", connectedAt: "" }; }
-            updateGmailOauthStatusUI();
-        }
-        function updateGmailOauthStatusUI() {
-            const el = document.getElementById("gmailOauthStatusText"); if (!el) return;
-            const acc = getCurrentAccount(); const clientId = getGmailClientId();
-            if (hasValidGmailToken()) { const who = _gmailConnectedEmail || state.gmailSession?.email || acc?.email || "Gmail đã kết nối"; el.textContent = `Đã kết nối Gmail API: ${who} (sẽ gửi thư thật).`; el.className = "text-[11px] text-emerald-700 font-semibold truncate"; }
-            else if (!clientId) { el.textContent = "Chưa có Google OAuth Client ID (vào Cài đặt để dán hoặc bấm Kết nối Gmail)."; el.className = "text-[11px] text-[#5e6e65] truncate"; }
-            else { el.textContent = `Chưa có token phiên cho ${acc?.email || "tài khoản"} — bấm Kết nối Gmail.`; el.className = "text-[11px] text-amber-700 font-semibold truncate"; }
-        }
-        function requestGmailAccessToken(promptMode = "") {
-            return new Promise((resolve, reject) => {
-                const clientId = getGmailClientId();
-                if (!clientId) return reject(new Error("Thiếu Google OAuth Client ID."));
-                const oauth2 = window.google?.accounts?.oauth2;
-                if (!oauth2 || typeof oauth2.initTokenClient !== "function") return reject(new Error("Google Identity Services chưa tải xong."));
-                const acc = getCurrentAccount();
-                const tokenClient = oauth2.initTokenClient({
-                    client_id: clientId, scope: GMAIL_SEND_SCOPE, hint: acc?.email || "",
-                    callback: async (resp) => {
-                        if (!resp || resp.error) return reject(new Error(resp?.error_description || resp?.error || "Không lấy được Gmail token."));
-                        _gmailAccessToken = resp.access_token || ""; _gmailTokenExpiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
-                        let profileEmail = acc?.email || "";
-                        try { const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { Authorization: `Bearer ${_gmailAccessToken}` } }); if (r.ok) { const info = await r.json(); if (info?.email) profileEmail = String(info.email).trim().toLowerCase(); } } catch (_) {}
-                        _gmailConnectedEmail = profileEmail;
-                        const rec = { connected: true, email: profileEmail, accessToken: _gmailAccessToken, expiresAt: _gmailTokenExpiresAt, connectedAt: new Date().toISOString() };
-                        state.gmailSession = { connected: true, email: profileEmail, connectedAt: rec.connectedAt };
-                        try { localStorage.setItem(GMAIL_OAUTH_STORAGE_KEY, JSON.stringify(state.gmailSession)); } catch (_) {}
-                        if (acc?.email) saveGmailSessionForAccount(acc.email, rec);
-                        saveState(false); updateGmailOauthStatusUI(); resolve({ accessToken: _gmailAccessToken, email: profileEmail });
-                    }
-                });
-                tokenClient.requestAccessToken({ prompt: promptMode });
-            });
-        }
-        async function connectGmailOAuthToken(overrideClientId = "") {
-            try {
-                const cleaned = String(overrideClientId || "").trim();
-                if (cleaned) { setGmailClientId(cleaned); state.settings = { ...(state.settings || {}), gmailClientId: cleaned }; saveState(true); }
-                const info = await requestGmailAccessToken("select_account");
-                showToast(`Đã kết nối Gmail: ${info.email || "thành công"}.`); render();
-            } catch (err) { showToast(`Kết nối Gmail thất bại: ${err?.message || "lỗi"}`); }
-        }
-        function disconnectGmailOAuthToken() {
-            const acc = getCurrentAccount();
-            if (_gmailAccessToken && window.google?.accounts?.oauth2?.revoke) { try { window.google.accounts.oauth2.revoke(_gmailAccessToken, () => {}); } catch (_) {} }
-            _gmailAccessToken = ""; _gmailTokenExpiresAt = 0; _gmailConnectedEmail = "";
-            state.gmailSession = { connected: false, email: "", connectedAt: "" };
-            try { localStorage.removeItem(GMAIL_OAUTH_STORAGE_KEY); } catch (_) {}
-            if (acc?.email) saveGmailSessionForAccount(acc.email, null);
-            saveState(false); updateGmailOauthStatusUI(); render(); showToast("Đã ngắt kết nối Gmail OAuth.");
-        }
-        async function saveAndConnectGmailAccount() {
-            const emailInput = (document.getElementById("gmailDirectEmailInput")?.value || "").trim().toLowerCase();
-            const clientIdInput = (document.getElementById("gmailDirectClientIdInput")?.value || "").trim();
-            _gmailDirectEmailDraft = emailInput;
-            if (clientIdInput) { setGmailClientId(clientIdInput); state.settings = { ...(state.settings || {}), gmailClientId: clientIdInput }; saveState(true); }
-            if (!getGmailClientId()) { showToast("Vui lòng nhập Google OAuth Client ID."); return; }
-            try { const info = await requestGmailAccessToken("select_account"); showToast(`Đã tích hợp Gmail ${info.email} vào CRM.`); render(); } catch (err) { showToast(`Đăng nhập Gmail thất bại: ${err?.message || "lỗi"}`); }
-        }
-
-        function escapeHtml(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-        function showToast(msg) { const box = document.getElementById("toastContainer"); if (!box) return; const el = document.createElement("div"); el.className = "toast-item"; el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3400); }
-
-        function getCustomerNameByEmail(email) {
-            const key = String(email || "").trim().toLowerCase();
-            if (!key) return "";
-            return (state.customers || []).find((c) => (c.email || "").trim().toLowerCase() === key)?.name || "";
-        }
-
-        function assignCustomerToNote(noteId, email) {
-            const n = (state.notes || []).find((item) => item.id === noteId);
-            if (!n) return;
-            n.customerEmail = String(email || "").trim();
-            n.updatedAt = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-            saveState(true); render();
-            showToast(n.customerEmail ? `Đã gán note cho ${getCustomerNameByEmail(n.customerEmail) || n.customerEmail}.` : "Đã chuyển về Note chung.");
-        }
-
-        async function handleAccountActionByEmail(action, email) {
-            if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền thao tác tài khoản."); return; }
-            const targetEmail = String(email || "").trim().toLowerCase();
-            if (!targetEmail || targetEmail === DEFAULT_ADMIN_EMAIL.toLowerCase()) { showToast("Không thể thay đổi quyền của Admin chính."); return; }
-            const acc = state.accounts.find((a) => String(a.email || "").trim().toLowerCase() === targetEmail);
-            if (!acc) { showToast("Không tìm thấy tài khoản."); return; }
-
-            if (action === "toggle") {
-                const nextStatus = acc.approved ? "suspended" : "approved";
-                const { error } = await supabaseClient.from("profiles").update({ status: nextStatus }).eq("id", acc.id);
-                if (error) { showToast(`Lỗi cập nhật: ${error.message}`); return; }
-                await loadProfilesForAdmin();
-                render();
-                showToast(nextStatus === "approved" ? `Đã cấp phép cho ${acc.email}.` : `Đã khóa quyền của ${acc.email}.`);
-            }
-        }
-
-        function render() {
-            applyGlobalAppearance();
-            const area = document.getElementById("mainContentArea");
-            const acc = getCurrentAccount();
-            if (!area || !acc) return;
-            document.querySelectorAll(".nav-item[data-route]").forEach((btn) => btn.classList.toggle("active", btn.getAttribute("data-route") === state.activeRoute));
-            renderChatDock();
-
-            if (state.activeRoute === "chat") {
-                document.getElementById("headerPageTitle").textContent = "Chat nội bộ đội ngũ";
-                const visibleChats = getVisibleChatsForAccount(acc);
-                const filtered = visibleChats.filter((m) => {
-                    if (_chatTargetEmail === "ALL") return !m.isPrivate || String(m.recipientEmail || "").toLowerCase() === "all";
-                    const target = String(_chatTargetEmail).toLowerCase();
-                    const sender = String(m.senderEmail || "").toLowerCase();
-                    const recipient = String(m.recipientEmail || "").toLowerCase();
-                    const myEmail = String(acc.email || "").toLowerCase();
-                    return m.isPrivate && ((sender === myEmail && recipient === target) || (sender === target && recipient === myEmail));
-                });
-                area.innerHTML = `
-                    <div class="card p-5 space-y-4 text-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                            <div>
-                                <div class="text-sm font-extrabold text-[#143829] flex items-center gap-2">Kênh Chat nội bộ NAgency <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200">● Supabase Sync</span></div>
-                                <div class="text-[11px] text-[#5e6e65]">Lịch sử lưu trong 3 tháng &amp; tự xóa sau 3 tháng. Tin nhắn riêng chỉ người gửi &amp; người nhận xem được.</div>
-                            </div>
-                            <select id="pageChatTargetSelect" class="field-select max-w-[260px]" onchange="_chatTargetEmail=this.value;renderChatDock();render();"></select>
-                        </div>
-                        <div class="space-y-2.5 max-h-[420px] overflow-y-auto p-3 rounded-2xl bg-[#faf9f5] border border-[#e6e2d8]" id="pageChatMessagesBox">
-                            ${filtered.map((m) => renderChatMessageBubble(m, acc, false)).join("") || `<div class="text-center text-[#5e6e65] py-8">Chưa có tin nhắn nào trong kênh này.</div>`}
-                        </div>
-                        ${_chatReplyTo ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center justify-between"><span>↩ Đang phản hồi <strong>${escapeHtml(_chatReplyTo.senderName)}</strong>: ${escapeHtml(_chatReplyTo.text)}</span><button type="button" class="font-bold cursor-pointer" onclick="clearChatReply()">✕</button></div>` : ""}
-                        ${_chatPendingAttachment.page ? `<div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between"><span>📎 Đã chọn tệp: <strong>${escapeHtml(_chatPendingAttachment.page.name)}</strong></span><button type="button" class="font-bold text-red-700 cursor-pointer" onclick="clearChatAttachment('page')">✕</button></div>` : ""}
-                        <div class="flex gap-2">
-                            <label class="btn cursor-pointer shrink-0">📎 Tệp / Ảnh<input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip" class="hidden" onchange="handleChatFileUpload(event,'page')" /></label>
-                            <input id="pageChatInput" type="text" class="field-input" placeholder="Nhập tin nhắn gửi tới đội ngũ..." onkeydown="if(event.key==='Enter')sendChatMessage('page')" />
-                            <button type="button" onclick="sendChatMessage('page')" class="btn btn-primary shrink-0">Gửi tin nhắn</button>
-                        </div>
-                    </div>`;
-                populateChatRecipientSelects(acc);
-                const pageBox = document.getElementById("pageChatMessagesBox");
-                if (pageBox) pageBox.scrollTop = pageBox.scrollHeight;
-                return;
-            }
-
-            if (state.activeRoute === "dashboard") {
-                document.getElementById("headerPageTitle").textContent = "Trang chủ & Thống kê";
-                const today = new Date().toISOString().slice(0, 10);
-                const app = getEffectiveAppearance();
-                const upcomingBdays = getUpcomingBirthdays(5);
-                const totalCustomers = state.customers.length;
-                const approvedCustomers = state.customers.filter((c) => String(c.approvalStatus || "").includes("approved")).length;
-                const openTasks = state.tasks.filter((t) => !t.done).length;
-                const overdueTasks = state.tasks.filter((t) => !t.done && t.dueDate && t.dueDate < today).length;
-                const totalEmails = state.emails.length;
-                const noteQuery = _noteNameSearchQuery.trim().toLowerCase();
-                const matchingCustomersForNote = (state.customers || []).filter((c) => !noteQuery || `${c.name || ""} ${c.email || ""} ${c.state || ""}`.toLowerCase().includes(noteQuery));
-                const filteredNotes = (state.notes || []).filter((n) => {
-                    const email = (n.customerEmail || "").trim().toLowerCase();
-                    if (_noteFilterCustomerEmail !== "ALL" && email !== _noteFilterCustomerEmail.toLowerCase()) return false;
-                    if (!noteQuery) return true;
-                    return `${n.title || ""} ${n.content || ""} ${email} ${getCustomerNameByEmail(email).toLowerCase()}`.toLowerCase().includes(noteQuery);
-                });
-                area.innerHTML = `
-                    ${app.showBanner !== false ? `
-                    <div class="holiday-hero-banner px-6 py-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
-                        <div class="lg:col-span-8 space-y-1.5">
-                            <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#fde68a]">— ${escapeHtml(app.badgeText || "SEASONAL WORKSPACE")} —</div>
-                            <h3 class="font-display-serif text-2xl sm:text-3xl font-bold" style="color: var(--banner-text, #ffffff);">${escapeHtml(app.headlineText || "Chào mừng tới NAgency CRM")}</h3>
-                            <p class="text-xs sm:text-sm opacity-90">${escapeHtml(app.sublineText || "Theo dõi khách hàng, task việc và tích hợp Gmail trực tiếp.")}</p>
-                            <div class="pt-1 flex flex-wrap items-center gap-2"><span class="holiday-pill-btn">${escapeHtml(app.pillText || "HOLIDAY EDITION")}</span></div>
-                        </div>
-                        <div class="lg:col-span-4 flex items-center justify-end gap-2 flex-wrap">
-                            ${app.bannerImage ? `<img src="${escapeHtml(app.bannerImage)}" alt="Banner trang chủ" class="max-h-28 rounded-2xl object-contain bg-white/10 p-1" />` : ""}
-                            <button type="button" class="btn btn-sm" onclick="openIllustrationLink()">📊 Bảng minh họa ↗</button>
-                            <button type="button" class="btn btn-accent btn-sm" onclick="openEmailModal()">✉️ Soạn Gmail</button>
-                        </div>
-                    </div>` : ""}
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65] font-semibold">Tổng khách hàng</div><div class="text-2xl font-extrabold text-[#143829] mt-1">${totalCustomers}</div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65] font-semibold">Hồ sơ Approved</div><div class="text-2xl font-extrabold text-emerald-700 mt-1">${approvedCustomers}</div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65] font-semibold">Task đang mở / Quá hạn</div><div class="text-2xl font-extrabold text-[#c95b28] mt-1">${openTasks} <span class="text-sm font-bold text-red-600">/ ${overdueTasks}</span></div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65] font-semibold">Email đã lưu</div><div class="text-2xl font-extrabold text-sky-700 mt-1">${totalEmails}</div></div>
-                    </div>
-                    <div class="card p-4 space-y-2.5 text-xs border-l-4 border-l-amber-500">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="font-extrabold text-sm text-[#143829]">🎂 Nhắc sinh nhật khách hàng (trong 5 ngày sắp tới)</div>
-                            <span class="badge bg-amber-100 text-amber-800">${upcomingBdays.length} khách</span>
-                        </div>
-                        ${upcomingBdays.length ? `
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                ${upcomingBdays.map(({ customer: c, diffDays, dateLabel, ageTurning }) => `
-                                    <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-center justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-[#143829] truncate">${escapeHtml(c.name)}</div>
-                                            <div class="text-[11px] text-[#5e6e65]">Sinh nhật: <strong>${dateLabel}</strong> ${ageTurning ? `(${ageTurning} tuổi)` : ""} · ${diffDays === 0 ? `<span class="text-red-600 font-bold">Hôm nay!</span>` : `Còn ${diffDays} ngày`}</div>
-                                        </div>
-                                        ${c.email ? `<button type="button" class="btn btn-sm shrink-0" onclick="openEmailModal('${escapeHtml(c.email)}','Chúc mừng sinh nhật ${escapeHtml(c.name)} — NAgency','Chúc ${escapeHtml(c.name)} sinh nhật vui vẻ, sức khỏe dồi dào và bình an!')">Chúc</button>` : ""}
-                                    </div>`).join("")}
-                            </div>` : `<div class="text-[#5e6e65]">Không có khách hàng nào có sinh nhật trong 5 ngày tới.</div>`}
-                    </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                        <div class="card p-4 space-y-2.5">
-                            <div class="flex items-center justify-between"><div class="font-extrabold text-sm text-[#143829]">Task sắp tới &amp; cần xử lý</div><button type="button" class="btn btn-sm" onclick="navigateTo('tasks')">Xem tất cả</button></div>
-                            ${state.tasks.filter((t) => !t.done).slice(0, 4).map((t) => `<div class="flex items-center justify-between py-2 border-b last:border-b-0"><button type="button" class="text-left flex-1 min-w-0 pr-2 cursor-pointer" onclick="openTaskDetailModal('${escapeHtml(String(t.id))}')"><div class="font-bold text-[#143829] hover:underline truncate">${escapeHtml(t.title)}</div><div class="text-[11px] text-[#5e6e65]">Hạn: ${escapeHtml(t.dueDate || "—")} · ${escapeHtml(t.customerEmail || "Nội bộ")}</div></button><button type="button" class="btn btn-sm" onclick="toggleTaskDone('${escapeHtml(String(t.id))}')">Xong</button></div>`).join("") || `<div class="text-[#5e6e65] py-3">Không có task đang mở.</div>`}
-                        </div>
-                        <div class="card p-4 space-y-2.5">
-                            <div class="flex items-center justify-between"><div class="font-extrabold text-sm text-[#143829]">Hoạt động Gmail gần đây</div><button type="button" class="btn btn-sm" onclick="navigateTo('gmail')">Mở Gmail</button></div>
-                            ${state.emails.slice(0, 4).map((m) => `<div class="py-2 border-b last:border-b-0"><div class="font-bold text-[#143829] truncate">${escapeHtml(m.subject)}</div><div class="text-[11px] text-[#5e6e65] truncate">Đến: ${escapeHtml(m.to)} · ${escapeHtml(m.sentAt)}</div></div>`).join("") || `<div class="text-[#5e6e65] py-3">Chưa có email nào.</div>`}
-                        </div>
-                    </div>
-                    <div class="card p-5 space-y-3 text-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div><div class="font-extrabold text-sm text-[#143829]">Sticker Note</div><div class="text-[11px] text-[#5e6e65]">Lọc theo tên khách hàng để tìm nhanh và gán note.</div></div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <input id="noteNameFilterInput" type="text" class="field-input max-w-[190px] py-1.5" value="${escapeHtml(_noteNameSearchQuery)}" placeholder="Lọc theo tên khách..." oninput="_noteNameSearchQuery=this.value;render();" />
-                                <select class="field-select max-w-[210px] py-1.5" onchange="_noteFilterCustomerEmail=this.value;render();">
-                                    <option value="ALL" ${_noteFilterCustomerEmail==="ALL"?"selected":""}>Tất cả note (${(state.notes||[]).length})</option>
-                                    <option value="" ${_noteFilterCustomerEmail===""?"selected":""}>Note chung (chưa gán)</option>
-                                    ${matchingCustomersForNote.map((c) => `<option value="${escapeHtml(c.email)}" ${_noteFilterCustomerEmail.toLowerCase()===(c.email||"").toLowerCase()?"selected":""}>${escapeHtml(c.name)}</option>`).join("")}
-                                </select>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="addStickyNote()">+ Thêm tab Note</button>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                            ${filteredNotes.map((n) => {
-                                const assignedName = getCustomerNameByEmail(n.customerEmail);
-                                return `
-                                <div class="rounded-2xl border border-[#e6e2d8] p-3.5 shadow-sm space-y-2" style="background:${escapeHtml(n.color || "#fef9c3")}">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <input id="noteTitle_${escapeHtml(n.id)}" type="text" class="bg-transparent font-extrabold text-sm text-[#143829] w-full outline-none" value="${escapeHtml(n.title || "")}" placeholder="Tiêu đề note..." />
-                                        <button type="button" class="text-xs px-1.5 py-0.5 rounded hover:bg-black/10 cursor-pointer" onclick="deleteStickyNote('${escapeHtml(n.id)}')">✕</button>
-                                    </div>
-                                    ${assignedName ? `<div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/80 text-[10px] font-bold text-[#143829] border border-black/10">👤 ${escapeHtml(assignedName)}</div>` : ""}
-                                    <textarea id="noteContent_${escapeHtml(n.id)}" rows="4" class="w-full bg-white/70 rounded-xl p-2 text-xs outline-none border border-black/10 resize-y" placeholder="Viết ghi chú...">${escapeHtml(n.content || "")}</textarea>
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <select id="noteCust_${escapeHtml(n.id)}" class="field-select bg-white/85 py-1 text-[11px] flex-1 min-w-[130px]" onchange="assignCustomerToNote('${escapeHtml(n.id)}', this.value)">
-                                            <option value="">-- Note chung --</option>
-                                            ${matchingCustomersForNote.map((c) => `<option value="${escapeHtml(c.email)}" ${(n.customerEmail || "").toLowerCase()===(c.email||"").toLowerCase()?"selected":""}>${escapeHtml(c.name)}</option>`).join("")}
-                                        </select>
-                                        <input id="noteColor_${escapeHtml(n.id)}" type="color" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" value="${escapeHtml(n.color || "#fef9c3")}" />
-                                        <button type="button" class="btn btn-primary btn-sm" onclick="saveStickyNote('${escapeHtml(n.id)}')">Lưu</button>
-                                    </div>
-                                    <div class="text-[10px] text-[#5e6e65]">Cập nhật: ${escapeHtml(n.updatedAt || "Hôm nay")}</div>
-                                </div>`;
-                            }).join("") || `<div class="col-span-full py-5 text-center text-[#5e6e65]">Chưa có note nào phù hợp bộ lọc.</div>`}
-                        </div>
-                    </div>`;
-                return;
-            }
-
-            if (state.activeRoute === "tasks") {
-                document.getElementById("headerPageTitle").textContent = "Task việc & Nhắc hẹn";
-                const today = new Date().toISOString().slice(0, 10);
-                const openCount = state.tasks.filter((t) => !t.done).length;
-                const overdueCount = state.tasks.filter((t) => !t.done && t.dueDate && t.dueDate < today).length;
-                const doneCount = state.tasks.filter((t) => Boolean(t.done)).length;
-                const filtered = state.tasks.filter((t) => {
-                    if (_taskFilterStatus === "open") return !t.done;
-                    if (_taskFilterStatus === "done") return Boolean(t.done);
-                    if (_taskFilterStatus === "overdue") return !t.done && t.dueDate && t.dueDate < today;
-                    return true;
-                });
-                area.innerHTML = `
-                    <div class="card p-4 space-y-4 text-xs">
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
-                            <input id="newTaskTitleInput" type="text" class="field-input md:col-span-4" placeholder="Nhập task việc mới..." onkeydown="if(event.key==='Enter')addTaskItem()" />
-                            <input id="newTaskDetailInput" type="text" class="field-input md:col-span-3" placeholder="Nội dung chi tiết (tùy chọn)" />
-                            <input id="newTaskCustomerInput" type="email" class="field-input md:col-span-2" placeholder="Email khách" />
-                            <input id="newTaskDueInput" type="date" class="field-input md:col-span-1" value="${today}" />
-                            <button type="button" onclick="addTaskItem()" class="btn btn-primary md:col-span-2">+ Thêm task</button>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                            <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="_taskFilterStatus='all';render();" class="btn btn-sm ${_taskFilterStatus==="all"?"btn-primary":""}">Tất cả (${state.tasks.length})</button>
-                                <button type="button" onclick="_taskFilterStatus='open';render();" class="btn btn-sm ${_taskFilterStatus==="open"?"btn-primary":""}">Đang mở (${openCount})</button>
-                                <button type="button" onclick="_taskFilterStatus='overdue';render();" class="btn btn-sm ${_taskFilterStatus==="overdue"?"btn-primary":""}">Quá hạn (${overdueCount})</button>
-                                <button type="button" onclick="_taskFilterStatus='done';render();" class="btn btn-sm ${_taskFilterStatus==="done"?"btn-primary":""}">Hoàn tất (${doneCount})</button>
-                            </div>
-                            <button type="button" onclick="clearCompletedTasksBulk()" class="btn btn-sm">Dọn task đã xong</button>
-                        </div>
-                        <div class="divide-y">
-                            ${filtered.map((t) => {
-                                const isOverdue = !t.done && t.dueDate && t.dueDate < today;
-                                const cust = state.customers.find((c) => (c.email || "").toLowerCase() === (t.customerEmail || "").toLowerCase());
-                                return `<div class="py-3 flex items-center justify-between gap-3">
-                                    <div class="flex items-start gap-2.5 flex-1 min-w-0">
-                                        <input type="checkbox" class="mt-1 cursor-pointer" ${t.done ? "checked" : ""} onchange="toggleTaskDone('${escapeHtml(String(t.id))}')" />
-                                        <button type="button" class="text-left flex-1 min-w-0 cursor-pointer" onclick="openTaskDetailModal('${escapeHtml(String(t.id))}')">
-                                            <div class="font-bold text-sm ${t.done ? "line-through text-[#5e6e65]" : "text-[#143829]"} hover:underline">${escapeHtml(t.title)} ${isOverdue ? `<span class="badge bg-red-100 text-red-700 ml-1">Quá hạn</span>` : ""}</div>
-                                            <div class="text-[11px] text-[#5e6e65]">Hạn: ${escapeHtml(t.dueDate || "—")} · Khách: ${escapeHtml(cust ? `${cust.name} (${cust.email})` : (t.customerEmail || "Nội bộ"))}</div>
-                                            ${t.detail ? `<div class="text-[11px] text-[#334155] truncate mt-0.5">${escapeHtml(t.detail)}</div>` : ""}
-                                        </button>
-                                    </div>
-                                    <div class="flex items-center gap-1.5 shrink-0">
-                                        <button type="button" onclick="openTaskDetailModal('${escapeHtml(String(t.id))}')" class="btn btn-sm">Chi tiết</button>
-                                        <button type="button" onclick="deleteTaskItem('${escapeHtml(String(t.id))}')" class="btn btn-danger btn-sm">Xóa</button>
-                                    </div>
-                                </div>`;
-                            }).join("") || `<div class="py-6 text-center text-[#5e6e65]">Không có task phù hợp.</div>`}
-                        </div>
-                    </div>`;
-                return;
-            }
-
-            if (state.activeRoute === "customers") {
-                document.getElementById("headerPageTitle").textContent = "Danh sách khách hàng";
-                const today = new Date().toISOString().slice(0, 10);
-                const statesList = Array.from(new Set(state.customers.map((c) => (c.state || "").trim().toUpperCase()).filter(Boolean))).sort();
-                const purposesList = Array.from(new Set(state.customers.map((c) => (c.purpose || "").trim()).filter(Boolean))).sort();
-                const q = _customerSearchQuery.trim().toLowerCase();
-                const qDigits = q.replace(/[^\d]/g, "");
-                const filtered = state.customers.filter((c) => {
-                    if (_customerFilterState !== "ALL" && (c.state || "").trim().toUpperCase() !== _customerFilterState) return false;
-                    if (_customerFilterPurpose !== "ALL" && (c.purpose || "").trim() !== _customerFilterPurpose) return false;
-                    if (_customerQuickFilter === "today" && c.nextStepDate !== today) return false;
-                    if (_customerQuickFilter === "no_next" && c.nextStepDate) return false;
-                    if (_customerQuickFilter === "priority" && c.priority !== "high") return false;
-                    if (!q) return true;
-                    const phoneDigits = String(c.cellPhone || "").replace(/[^\d]/g, "");
-                    const matchPhone = qDigits.length >= 3 && phoneDigits.includes(qDigits);
-                    return matchPhone || `${c.name} ${c.email} ${c.state} ${c.cellPhone} ${c.ssn || ""} ${c.address || ""} ${c.purpose} ${c.note || ""}`.toLowerCase().includes(q);
-                });
-                const approvedCount = state.customers.filter((c) => String(c.approvalStatus || "").includes("approved")).length;
-                const priorityCount = state.customers.filter((c) => c.priority === "high").length;
-                const todayCount = state.customers.filter((c) => c.nextStepDate === today).length;
-                area.innerHTML = `
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65]">Tổng khách hàng</div><div class="text-xl font-extrabold text-[#143829]">${state.customers.length}</div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65]">Đã Approved</div><div class="text-xl font-extrabold text-emerald-700">${approvedCount}</div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65]">Ưu tiên cao</div><div class="text-xl font-extrabold text-[#c95b28]">${priorityCount}</div></div>
-                        <div class="card p-4"><div class="text-xs text-[#5e6e65]">Có lịch hôm nay</div><div class="text-xl font-extrabold text-sky-700">${todayCount}</div></div>
-                    </div>
-                    <div class="card p-4 space-y-3 text-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-                                <input type="text" class="field-input max-w-sm" value="${escapeHtml(_customerSearchQuery)}" placeholder="Tìm tên, email, SĐT, SSN, địa chỉ, bang..." oninput="_customerSearchQuery=this.value;render();" />
-                                <select class="field-select max-w-[155px]" onchange="_customerFilterState=this.value;render();">
-                                    <option value="ALL" ${_customerFilterState==="ALL"?"selected":""}>Mọi tiểu bang</option>
-                                    ${statesList.map((st) => `<option value="${escapeHtml(st)}" ${_customerFilterState===st?"selected":""}>${escapeHtml(st)}</option>`).join("")}
-                                </select>
-                                <select class="field-select max-w-[180px]" onchange="_customerFilterPurpose=this.value;render();">
-                                    <option value="ALL" ${_customerFilterPurpose==="ALL"?"selected":""}>Mọi mục đích</option>
-                                    ${purposesList.map((p) => `<option value="${escapeHtml(p)}" ${_customerFilterPurpose===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
-                                </select>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <button type="button" class="btn btn-sm" onclick="_customerCompactView=!_customerCompactView;render();">${_customerCompactView ? "Chế độ Chi tiết" : "Chế độ Gọn"}</button>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="openQuickCustomerForm()">+ Thêm khách</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="quickCustomerBox" class="hidden card p-4 space-y-3 text-xs">
-                        <div class="flex items-center justify-between"><div class="font-bold text-[#143829]" id="qcFormTitle">Thêm khách hàng mới</div><button type="button" class="btn btn-sm" onclick="closeQuickCustomerForm()">✕</button></div>
-                        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
-                            <input id="qcName" type="text" class="field-input" placeholder="Họ tên" />
-                            <input id="qcPhone" type="text" class="field-input" placeholder="Số điện thoại" />
-                            <input id="qcEmail" type="email" class="field-input" placeholder="Email" />
-                            <input id="qcState" type="text" class="field-input" placeholder="Bang (VD: CA)" />
-                            <input id="qcDob" type="date" class="field-input" title="Ngày sinh" />
-                            <select id="qcPriority" class="field-select"><option value="normal">Ưu tiên thường</option><option value="high">Ưu tiên cao</option></select>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="qcSsn" type="text" class="field-input sm:col-span-4" placeholder="Số SSN (tùy chọn)" />
-                            <input id="qcAddress" type="text" class="field-input sm:col-span-8" placeholder="Địa chỉ cư trú (tùy chọn)" />
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="qcPurpose" type="text" class="field-input sm:col-span-3" placeholder="Mục đích (Health Care)" />
-                            <input id="qcNextStep" type="date" class="field-input sm:col-span-2" />
-                            <select id="qcApproval" class="field-select sm:col-span-2"><option value="pending">Chờ duyệt</option><option value="approved_health_care">Approved Health Care</option><option value="approved_life">Approved Life</option><option value="approved_pc">Approved P&amp;C</option></select>
-                            <input id="qcNote" type="text" class="field-input sm:col-span-5" placeholder="Ghi chú hồ sơ / bước tiếp theo..." />
-                        </div>
-                        <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 space-y-2">
-                            <div class="font-bold text-[#143829]">👨‍👩‍👧 Gắn thẻ khách hàng liên quan (cùng gia đình)</div>
-                            <div id="qcRelatedChips" class="flex flex-wrap gap-1.5 min-h-[24px] items-center"></div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <select id="qcRelatedSelect" class="field-select max-w-sm bg-white py-1.5 text-xs"></select>
-                                <button type="button" class="btn btn-sm" onclick="addRelatedTagToForm()">+ Gắn thẻ</button>
-                            </div>
-                        </div>
-                        <div class="flex justify-end gap-2"><button type="button" class="btn btn-sm" onclick="closeQuickCustomerForm()">Hủy</button><button type="button" class="btn btn-primary btn-sm" onclick="saveQuickCustomer()">Lưu khách</button></div>
-                    </div>
-                    <div class="crm-table-shell">
-                        <table class="w-full text-left text-xs">
-                            <thead><tr class="border-b bg-[#faf9f5]"><th class="py-3 px-4">Khách hàng</th><th class="py-3 px-3">Liên hệ</th><th class="py-3 px-3">Bang</th><th class="py-3 px-3">Mục đích</th>${!_customerCompactView ? `<th class="py-3 px-3">Bước tiếp theo</th>` : ""}<th class="py-3 px-4 text-right">Thao tác</th></tr></thead>
-                            <tbody>
-                                ${filtered.map((c) => {
-                                    const related = getRelatedCustomers(c);
-                                    const isHl = _highlightedCustomerId && String(c.id) === String(_highlightedCustomerId);
-                                    return `
-                                    <tr id="custRow_${escapeHtml(String(c.id))}" class="border-b ${isHl ? "row-highlight" : ""}">
-                                        <td class="py-3 px-4 font-bold text-[#143829]">
-                                            <div>${escapeHtml(c.name)}${c.priority === "high" ? `<span class="badge bg-amber-100 text-amber-800 ml-1.5">Ưu tiên</span>` : ""}${String(c.approvalStatus || "").includes("approved") ? `<span class="badge bg-emerald-100 text-emerald-800 ml-1">Approved</span>` : ""}</div>
-                                            ${c.dob ? `<div class="text-[10px] text-[#5e6e65] font-normal">🎂 ${escapeHtml(c.dob)}</div>` : ""}
-                                            ${c.ssn ? `<div class="text-[10px] text-[#5e6e65] font-normal">🪪 SSN: ${escapeHtml(c.ssn)}</div>` : ""}
-                                            ${related.length ? `<div class="flex flex-wrap gap-1 mt-1">${related.map((r) => `<button type="button" class="family-tag-chip" onclick="jumpToRelatedCustomerProfile('${escapeHtml(String(r.id))}')">👨‍👩‍👧 ${escapeHtml(r.name)}</button>`).join("")}</div>` : ""}
-                                        </td>
-                                        <td class="py-3 px-3"><div>${escapeHtml(c.email)}</div><div class="text-[11px] text-[#5e6e65]">${escapeHtml(c.cellPhone || "—")}</div></td>
-                                        <td class="py-3 px-3">${escapeHtml(c.state || "—")}</td>
-                                        <td class="py-3 px-3">${escapeHtml(c.purpose || "—")}</td>
-                                        ${!_customerCompactView ? `<td class="py-3 px-3"><div class="font-semibold">${escapeHtml(c.nextStepDate || "Chưa đặt lịch")}</div><div class="text-[11px] text-[#5e6e65] truncate max-w-[220px]">${escapeHtml(c.note || "")}</div></td>` : ""}
-                                        <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                                            <button type="button" class="btn btn-sm" onclick="openEditCustomerForm('${escapeHtml(String(c.id))}')">Sửa</button>
-                                            <button type="button" class="btn btn-sm" onclick="toggleCustomerPriority('${escapeHtml(String(c.id))}')">${c.priority === "high" ? "Hạ ưu tiên" : "Ưu tiên"}</button>
-                                            <button type="button" class="btn btn-sm" onclick="createTaskForCustomer('${escapeHtml(c.email)}','${escapeHtml(c.name)}')">+ Task</button>
-                                            <button type="button" class="btn btn-accent btn-sm" onclick="sendConsentEmailForCustomer('${escapeHtml(String(c.id))}')">Gửi Consent</button>
-                                            <button type="button" class="btn btn-primary btn-sm" onclick="openEmailModal('${escapeHtml(c.email)}','Tóm tắt quyền lợi — NAgency')">Gửi Gmail</button>
-                                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteCustomerItem('${escapeHtml(String(c.id))}')">Xóa</button>
-                                        </td>
-                                    </tr>`;
-                                }).join("") || `<tr><td colspan="6" class="py-6 text-center text-[#5e6e65]">Không có khách hàng phù hợp.</td></tr>`}
-                            </tbody>
-                        </table>
-                    </div>`;
-                return;
-            }
-
-            if (state.activeRoute === "sales") {
-                document.getElementById("headerPageTitle").textContent = "Tài khoản & Phân quyền (Supabase profiles)";
-                if (!isAdminAccount()) { area.innerHTML = `<div class="card p-5 text-xs">Chỉ Admin mới có quyền quản lý tài khoản &amp; phân quyền.</div>`; return; }
-                area.innerHTML = `
-                    <div class="card p-4 text-xs flex flex-wrap items-center justify-between gap-2">
-                        <div class="font-bold text-[#143829]">Danh sách tài khoản đồng bộ từ bảng <code>public.profiles</code></div>
-                        <button type="button" class="btn btn-sm" onclick="loadProfilesForAdmin().then(()=>render())">↻ Tải lại profiles</button>
-                    </div>
-                    <div id="salesAccountsList" class="space-y-2.5 text-xs">
-                        ${state.accounts.map((a) => {
-                            const emailNorm = String(a.email || "").trim().toLowerCase();
-                            const isOwner = a.role === "admin" || emailNorm === DEFAULT_ADMIN_EMAIL.toLowerCase();
-                            return `
-                                <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-extrabold text-sm text-[#143829]">${escapeHtml(a.name)}</span>
-                                            <span class="badge ${a.role === "admin" ? "bg-[#143829] text-white" : "bg-sky-100 text-sky-800"}">${a.role === "admin" ? "Admin" : "Sale"}</span>
-                                            <span class="badge ${a.approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">${a.approved ? "approved" : (a.status || "pending")}</span>
-                                        </div>
-                                        <div class="text-[#5e6e65] mt-0.5">${escapeHtml(a.email)}</div>
-                                    </div>
-                                    ${!isOwner ? `<button type="button" class="btn btn-sm" data-acc-action="toggle" data-acc-email="${escapeHtml(emailNorm)}">${a.approved ? "Khóa quyền" : "Cấp phép"}</button>` : ""}
-                                </div>`;
-                        }).join("")}
-                    </div>`;
-                const listEl = document.getElementById("salesAccountsList");
-                if (listEl && !listEl.dataset.bound) {
-                    listEl.dataset.bound = "1";
-                    listEl.addEventListener("click", (e) => {
-                        const btn = e.target.closest("button[data-acc-action]");
-                        if (btn) handleAccountActionByEmail(btn.dataset.accAction, btn.dataset.accEmail);
-                    });
-                }
-                return;
-            }
-
-            if (state.activeRoute === "settings") {
-                document.getElementById("headerPageTitle").textContent = "Cài đặt & Chỉnh sửa giao diện";
-                const app = getEffectiveAppearance();
-                area.innerHTML = `
-                    <div class="card p-5 space-y-4 text-xs">
-                        <div class="font-extrabold text-sm text-[#143829]">Cài đặt hệ thống &amp; Gmail OAuth</div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div><label class="block font-bold mb-1">Tên Agency</label><input id="setAgencyNameInput" type="text" class="field-input" value="${escapeHtml(state.settings?.agencyName || "NAgency Insurance")}" /></div>
-                            <div><label class="block font-bold mb-1">Google OAuth Client ID</label><input id="setGmailClientIdInput" type="text" class="field-input" value="${escapeHtml(getGmailClientId())}" placeholder="xxxx.apps.googleusercontent.com" /></div>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-primary btn-sm" onclick="saveSettingsFromForm()">Lưu cài đặt</button>
-                            <button type="button" class="btn btn-sm" onclick="exportCrmBackupJson()">Xuất JSON</button>
-                            <label class="btn btn-sm cursor-pointer">Nhập JSON<input type="file" accept="application/json" class="hidden" onchange="importCrmBackupJson(event)" /></label>
-                        </div>
-                    </div>
-                    <div class="card p-5 space-y-4 text-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="font-extrabold text-sm text-[#143829]">Chỉnh sửa giao diện, Font chữ, Màu sắc &amp; Nội dung trang chủ</div>
-                            <div class="flex gap-2">
-                                <button type="button" class="btn btn-sm" onclick="resetAppearanceDraft()">Khôi phục mặc định</button>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="saveAppearanceDraft()">Lưu giao diện</button>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                            <div><label class="block font-bold mb-1">Theme mùa / mùa lễ</label><select class="field-select" onchange="applyThemePresetToDraft(this.value)">${Object.entries(THEME_PRESETS).map(([k, v]) => `<option value="${k}" ${app.themeKey===k?"selected":""}>${v.label}</option>`).join("")}</select></div>
-                            <div><label class="block font-bold mb-1">Font chữ tiếng Việt</label><select class="field-select" onchange="updateAppearanceDraft('fontFamily',this.value)"><option value='"Be Vietnam Pro", "Inter", system-ui, sans-serif'>Be Vietnam Pro</option><option value='"Noto Sans", "Be Vietnam Pro", sans-serif'>Noto Sans</option><option value='"Lexend", "Be Vietnam Pro", sans-serif'>Lexend</option></select></div>
-                            <div><label class="block font-bold mb-1">Gói nội dung trang chủ</label><select class="field-select" onchange="applyHolidayPresetToDraft(this.value)">${Object.entries(HOLIDAY_PRESETS).map(([k, v]) => `<option value="${k}" ${app.holidayKey===k?"selected":""}>${v.label}</option>`).join("")}</select></div>
-                        </div>
-                    </div>`;
-                return;
-            }
-
-            document.getElementById("headerPageTitle").textContent = "Gmail & Lịch sử trao đổi";
-            const list = state.emails.filter((m) => (m.folder || "sent") === _gmailFolder);
-            const connectedEmail = _gmailConnectedEmail || state.gmailSession?.email || "";
-            const isConnected = hasValidGmailToken() && Boolean(connectedEmail);
-            const clientId = getGmailClientId();
-            area.innerHTML = `
-                <div class="card p-5 space-y-4 text-xs">
-                    <div class="rounded-2xl border border-[#dfe5e0] bg-[#faf9f5] p-4 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <div class="text-sm font-extrabold text-[#143829]">Đăng nhập &amp; tích hợp Gmail trực tiếp vào CRM</div>
-                                <div class="text-[11px] text-[#5e6e65]">Tài khoản CRM: <strong>${escapeHtml(acc.email)}</strong> · Trạng thái: <strong class="${isConnected ? "text-emerald-700" : "text-amber-700"}">${isConnected ? `Đã kết nối ${escapeHtml(connectedEmail)}` : "Chưa kết nối"}</strong></div>
-                            </div>
-                            <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="saveAndConnectGmailAccount()" class="btn btn-primary btn-sm">🔐 Đăng nhập / Tích hợp Gmail</button>
-                                ${isConnected ? `<button type="button" onclick="disconnectGmailOAuthToken()" class="btn btn-sm">Ngắt kết nối</button>` : ""}
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div><label class="block font-bold mb-1">Email Gmail muốn tích hợp</label><input id="gmailDirectEmailInput" type="email" class="field-input bg-white" value="${escapeHtml(_gmailDirectEmailDraft || connectedEmail || acc.email)}" /></div>
-                            <div><label class="block font-bold mb-1">Google OAuth Client ID</label><input id="gmailDirectClientIdInput" type="text" class="field-input bg-white" value="${escapeHtml(clientId)}" /></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                        <div class="flex gap-2">
-                            <button type="button" onclick="_gmailFolder='sent';render();" class="btn btn-sm ${_gmailFolder==="sent"?"btn-primary":""}">Đã gửi (${state.emails.filter((m) => (m.folder || "sent") === "sent").length})</button>
-                            <button type="button" onclick="_gmailFolder='drafts';render();" class="btn btn-sm ${_gmailFolder==="drafts"?"btn-primary":""}">Nháp (${state.emails.filter((m) => (m.folder || "sent") === "drafts").length})</button>
-                        </div>
-                        <button type="button" onclick="openEmailModal()" class="btn btn-primary btn-sm">+ Soạn thư</button>
-                    </div>
-                    ${list.map((m) => `<div class="py-3 border-b flex justify-between gap-3"><div><div class="font-bold text-sm text-[#143829]">${escapeHtml(m.subject)} <span class="badge ${m.provider==="gmail_api"?"bg-emerald-100 text-emerald-800":"bg-slate-100 text-slate-700"}">${m.provider==="gmail_api"?"Gmail API":"Nội bộ"}</span></div><div class="text-[11px] text-[#5e6e65]">Từ: ${escapeHtml(m.from)} → Đến: ${escapeHtml(m.to)} · ${escapeHtml(m.sentAt)}</div><div class="mt-1 whitespace-pre-line">${escapeHtml(m.body)}</div></div><div class="flex flex-col gap-1 shrink-0"><button type="button" class="btn btn-sm" onclick="openEmailModal('${escapeHtml(m.to)}','Re: ${escapeHtml(m.subject)}')">Trả lời</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteEmailItem('${escapeHtml(String(m.id))}')">Xóa</button></div></div>`).join("") || `<div class="py-6 text-center text-[#5e6e65]">Chưa có thư.</div>`}
-                </div>`;
-        }
-
-        function openQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.remove("hidden"); renderFormRelatedTagsUI(); document.getElementById("qcName")?.focus(); }
-        function openEditCustomerForm(id) {
-            const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return;
-            _editingCustomerId = c.id; _formRelatedCustomerIds = Array.isArray(c.relatedCustomerIds) ? c.relatedCustomerIds.map(String) : [];
-            document.getElementById("quickCustomerBox")?.classList.remove("hidden");
-            document.getElementById("qcFormTitle").textContent = `Chỉnh sửa khách hàng: ${c.name}`;
-            ["qcName","qcPhone","qcEmail","qcState","qcDob","qcSsn","qcAddress","qcPurpose","qcNextStep","qcApproval","qcNote","qcPriority"].forEach((k) => {
-                const el = document.getElementById(k);
-                if (!el) return;
-                const map = { qcName:c.name, qcPhone:c.cellPhone, qcEmail:c.email, qcState:c.state, qcDob:c.dob, qcSsn:c.ssn, qcAddress:c.address, qcPurpose:c.purpose, qcNextStep:c.nextStepDate, qcApproval:c.approvalStatus||"pending", qcNote:c.note, qcPriority:c.priority||"normal" };
-                el.value = map[k] || "";
-            });
-            renderFormRelatedTagsUI();
-        }
-        function closeQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.add("hidden"); }
-        function syncBiDirectionalFamilyLinks(customerId, relatedIds) {
-            const selfId = String(customerId); const targetSet = new Set((relatedIds || []).map(String).filter((x) => x !== selfId));
-            state.customers.forEach((other) => {
-                const otherId = String(other.id); if (otherId === selfId) return;
-                const list = Array.isArray(other.relatedCustomerIds) ? other.relatedCustomerIds.map(String) : [];
-                other.relatedCustomerIds = targetSet.has(otherId) ? (list.includes(selfId) ? list : [...list, selfId]) : list.filter((x) => x !== selfId);
-            });
-        }
-        function saveQuickCustomer() {
-            const name = (document.getElementById("qcName")?.value || "").trim();
-            const email = (document.getElementById("qcEmail")?.value || "").trim();
-            if (!name || !email) { showToast("Vui lòng nhập họ tên và email khách hàng."); return; }
-            const rec = {
-                name, email,
-                cellPhone: (document.getElementById("qcPhone")?.value || "").trim(),
-                state: (document.getElementById("qcState")?.value || "").trim().toUpperCase(),
-                dob: (document.getElementById("qcDob")?.value || "").trim(),
-                ssn: (document.getElementById("qcSsn")?.value || "").trim(),
-                address: (document.getElementById("qcAddress")?.value || "").trim(),
-                purpose: (document.getElementById("qcPurpose")?.value || "").trim() || "Health Care / ACA",
-                priority: document.getElementById("qcPriority")?.value || "normal",
-                nextStepDate: (document.getElementById("qcNextStep")?.value || "").trim(),
-                approvalStatus: document.getElementById("qcApproval")?.value || "pending",
-                note: (document.getElementById("qcNote")?.value || "").trim(),
-                relatedCustomerIds: [..._formRelatedCustomerIds]
-            };
-            const acc = getCurrentAccount();
-            if (_editingCustomerId !== null) {
-                const idx = state.customers.findIndex((item) => String(item.id) === String(_editingCustomerId));
-                if (idx !== -1) { state.customers[idx] = { ...state.customers[idx], ...rec }; syncBiDirectionalFamilyLinks(state.customers[idx].id, rec.relatedCustomerIds); }
-            } else {
-                const newId = Date.now();
-                state.customers.unshift({ id: newId, ...rec, ownerName: acc?.name || "Admin", ownerEmail: acc?.email || DEFAULT_ADMIN_EMAIL });
-                syncBiDirectionalFamilyLinks(newId, rec.relatedCustomerIds);
-            }
-            saveState(true); closeQuickCustomerForm(); render(); showToast(`Đã lưu khách hàng ${name}.`);
-        }
-        function toggleCustomerPriority(id) { const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return; c.priority = c.priority === "high" ? "normal" : "high"; saveState(true); render(); }
-        function saveSettingsFromForm() {
-            const agencyName = (document.getElementById("setAgencyNameInput")?.value || "NAgency Insurance").trim();
-            const clientId = (document.getElementById("setGmailClientIdInput")?.value || "").trim();
-            state.settings = { ...(state.settings || {}), agencyName, gmailClientId: clientId };
-            setGmailClientId(clientId); saveState(true); applyGlobalAppearance(); updateGmailOauthStatusUI(); showToast("Đã lưu cài đặt hệ thống.");
-        }
-        function updateAppearanceDraft(key, value, rerender = true) { _appearanceDraft = { ...getEffectiveAppearance(), [key]: value }; applyGlobalAppearance(); if (rerender) render(); }
-        function applyThemePresetToDraft(themeKey) { const p = THEME_PRESETS[themeKey] || THEME_PRESETS.default; _appearanceDraft = { ...getEffectiveAppearance(), themeKey, bgColor: p.bg, textColor: p.text, primaryColor: p.primary, accentColor: p.accent, bannerBgStart: p.bannerStart, bannerBgEnd: p.bannerEnd, bannerTextColor: p.bannerText }; applyGlobalAppearance(); render(); }
-        function applyHolidayPresetToDraft(k) { const p = HOLIDAY_PRESETS[k] || HOLIDAY_PRESETS.christmas; _appearanceDraft = { ...getEffectiveAppearance(), holidayKey: k, badgeText: p.badge, pillText: p.pill, headlineText: p.headline, sublineText: p.subline }; applyGlobalAppearance(); render(); }
-        function saveAppearanceDraft() { state.appearance = { ...getEffectiveAppearance() }; _appearanceDraft = null; saveState(true); applyGlobalAppearance(); render(); showToast("Đã lưu giao diện."); }
-        function resetAppearanceDraft() { _appearanceDraft = createDefaultState().appearance; applyGlobalAppearance(); render(); }
-        function exportCrmBackupJson() { const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...buildCrmPayloadSnapshot() }, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `nagency-crm-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url); }
-        function importCrmBackupJson(event) {
-            const file = event?.target?.files?.[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-                try {
-                    const data = JSON.parse(String(reader.result || "{}"));
-                    if (data.settings) state.settings = { ...state.settings, ...data.settings };
-                    if (data.appearance) state.appearance = { ...state.appearance, ...data.appearance };
-                    if (Array.isArray(data.customers)) state.customers = data.customers;
-                    if (Array.isArray(data.tasks)) state.tasks = data.tasks;
-                    if (Array.isArray(data.emails)) state.emails = data.emails;
-                    if (Array.isArray(data.notes)) state.notes = data.notes;
-                    if (Array.isArray(data.chats)) state.chats = pruneExpiredChats(data.chats);
-                    _appearanceDraft = null; saveState(true); syncShellVisibility(); showToast("Đã khôi phục dữ liệu từ JSON.");
-                } catch (_) { showToast("File JSON không hợp lệ."); }
-            };
-            reader.readAsText(file);
-        }
-        function clearCompletedTasksBulk() { state.tasks = state.tasks.filter((t) => !t.done); saveState(true); render(); }
-        function toggleTaskDone(id) { const t = state.tasks.find((item) => String(item.id) === String(id)); if (!t) return; t.done = !t.done; saveState(true); render(); }
-        function addTaskItem() {
-            const title = (document.getElementById("newTaskTitleInput")?.value || "").trim();
-            if (!title) return;
-            state.tasks.unshift({ id: "task-" + Date.now(), title, detail: (document.getElementById("newTaskDetailInput")?.value || "").trim(), customerEmail: (document.getElementById("newTaskCustomerInput")?.value || "").trim(), dueDate: (document.getElementById("newTaskDueInput")?.value || "").trim(), done: false, ownerEmail: getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL });
-            saveState(true); render();
-        }
-        function deleteTaskItem(id) { state.tasks = state.tasks.filter((item) => String(item.id) !== String(id)); saveState(true); render(); }
-        function openEmailModal(to = "", subject = "", body = "") {
-            const acc = getCurrentAccount();
-            if (document.getElementById("mailToInput")) document.getElementById("mailToInput").value = to || state.customers[0]?.email || "";
-            if (document.getElementById("mailSubjectInput")) document.getElementById("mailSubjectInput").value = subject;
-            if (document.getElementById("mailBodyInput")) document.getElementById("mailBodyInput").value = body || `Xin chào,\n\nNAgency CRM gửi bạn thông tin cập nhật.\n\nTrân trọng,\n${acc?.name || "NAgency"}`;
-            updateGmailOauthStatusUI(); document.getElementById("emailModal")?.classList.add("open");
-        }
-        function closeEmailModal() { document.getElementById("emailModal")?.classList.remove("open"); }
-        function encodeBase64UrlUtf8(str) { const bytes = new TextEncoder().encode(String(str ?? "")); let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""); }
-        function deleteCustomerItem(id) {
-            const delId = String(id);
-            state.customers = state.customers.filter((item) => String(item.id) !== delId);
-            state.customers.forEach((c) => { if (Array.isArray(c.relatedCustomerIds)) c.relatedCustomerIds = c.relatedCustomerIds.filter((x) => String(x) !== delId); });
-            saveState(true); render();
-        }
-        function deleteEmailItem(id) { state.emails = state.emails.filter((item) => String(item.id) !== String(id)); saveState(true); render(); }
-        function createTaskForCustomer(email, name) { state.tasks.unshift({ id: "task-" + Date.now(), title: `Chăm sóc & gọi lại cho ${name}`, detail: `Liên hệ ${name} (${email})`, customerEmail: email, dueDate: new Date().toISOString().slice(0, 10), done: false, ownerEmail: getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL }); saveState(true); showToast(`Đã tạo task cho ${name}.`); }
-        function addStickyNote() { if (!Array.isArray(state.notes)) state.notes = []; state.notes.unshift({ id: "note-" + Date.now(), title: "Note mới", content: "", color: "#fef9c3", customerEmail: _noteFilterCustomerEmail !== "ALL" ? _noteFilterCustomerEmail : "", updatedAt: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) }); saveState(true); render(); }
-        function saveStickyNote(id) {
-            const n = (state.notes || []).find((item) => item.id === id); if (!n) return;
-            const stamp = new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-            n.title = (document.getElementById(`noteTitle_${id}`)?.value || "").trim() || "Note";
-            n.content = (document.getElementById(`noteContent_${id}`)?.value || "").trim();
-            n.customerEmail = (document.getElementById(`noteCust_${id}`)?.value || "").trim();
-            n.color = (document.getElementById(`noteColor_${id}`)?.value || "#fef9c3").trim();
-            n.updatedAt = stamp;
-            if (n.customerEmail && n.content) { const cust = state.customers.find((c) => (c.email || "").toLowerCase() === n.customerEmail.toLowerCase()); if (cust) cust.note = cust.note ? `${cust.note} | [Note ${stamp}] ${n.title}: ${n.content}` : `[Note ${stamp}] ${n.title}: ${n.content}`; }
-            saveState(true); render(); showToast("Đã lưu Note.");
-        }
-        function deleteStickyNote(id) { state.notes = (state.notes || []).filter((item) => item.id !== id); saveState(true); render(); }
-        function sendConsentEmailForCustomer(id) {
-            const c = state.customers.find((item) => String(item.id) === String(id)); if (!c) return;
-            const acc = getCurrentAccount();
-            openEmailModal(c.email, `Xác nhận đồng ý (Consent Form) — ${c.name} | NAgency Insurance`, `Xin chào ${c.name},\n\nVui lòng phản hồi "Tôi đồng ý" để xác nhận.\n\nTrân trọng,\n${acc?.name || "NAgency Team"}`);
-        }
-        async function sendRealGmailViaApi({ to, subject, body }) {
-            let token = hasValidGmailToken() ? _gmailAccessToken : (await requestGmailAccessToken("")).accessToken;
-            const senderEmail = _gmailConnectedEmail || state.gmailSession?.email || getCurrentAccount()?.email || DEFAULT_ADMIN_EMAIL;
-            const rawMime = [`From: ${senderEmail}`, `To: ${to}`, `Subject: =?UTF-8?B?${encodeBase64UrlUtf8(subject || "(Không tiêu đề)")}?=`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "", body || ""].join("\r\n");
-            const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ raw: encodeBase64UrlUtf8(rawMime) }) });
-            if (!res.ok) throw new Error(`Gmail API HTTP ${res.status}`);
-            return { from: senderEmail };
-        }
-        async function sendEmailMessage() {
-            const acc = getCurrentAccount();
-            const to = (document.getElementById("mailToInput")?.value || "").trim();
-            const subject = (document.getElementById("mailSubjectInput")?.value || "").trim();
-            const body = (document.getElementById("mailBodyInput")?.value || "").trim();
-            if (!to) return;
-            let provider = "local_log", fromAddress = acc?.email || DEFAULT_ADMIN_EMAIL;
-            if (getGmailClientId()) {
-                try { const sent = await sendRealGmailViaApi({ to, subject, body }); provider = "gmail_api"; fromAddress = sent.from || fromAddress; }
-                catch (err) { showToast(`Gửi Gmail API lỗi (${err?.message || "lỗi"}), đã lưu nội bộ.`); }
-            }
-            state.emails.unshift({ id: "mail-" + Date.now(), folder: "sent", provider, from: fromAddress, to, subject: subject || "(Không tiêu đề)", body, sentAt: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) });
-            saveState(true); closeEmailModal(); render();
-        }
-
-        supabaseClient.auth.onAuthStateChange((event, session) => {
-            if (event === "SIGNED_OUT") { _supabaseSession = null; _supabaseProfile = null; state.currentUser = null; syncShellVisibility(); }
-            else if (event === "SIGNED_IN" && session?.user?.id && !_supabaseProfile) { bootstrapAuth(session); }
-        });
-
-        document.addEventListener("DOMContentLoaded", () => {
-            const emailInput = document.getElementById("gateEmailInput");
-            if (emailInput && !emailInput.value) emailInput.value = DEFAULT_ADMIN_EMAIL;
-            bootstrapAuth();
-        });
-    </script>
+document.addEventListener("DOMContentLoaded", () => {
+    if (initSupabaseClient()) bootstrapSession();
+});
+</script>
 </body>
 </html>
