@@ -105,7 +105,7 @@
             <div class="my-6 rounded-2xl bg-white/95 border border-[#bae6fd] p-4 sm:p-5 shadow-md space-y-3">
                 <div class="text-xs font-extrabold text-[#0c4a6e]">Cấu hình kết nối Supabase (Project Settings → API)</div>
                 <div class="space-y-2">
-                    <input id="cfgSupabaseUrl" type="text" class="field-input text-xs" placeholder="https://xxxxxxxx.supabase.co" />
+                    <input id="cfgSupabaseUrl" type="text" class="field-input text-xs" placeholder="https://uarxrkanmsunqdubtpsv.supabase.co" />
                     <input id="cfgSupabaseKey" type="text" class="field-input text-xs" placeholder="Supabase anon / publishable key" />
                     <div class="flex items-center justify-between gap-2">
                         <button type="button" onclick="saveSupabaseConfig()" class="btn btn-primary btn-sm">Lưu cấu hình Supabase</button>
@@ -291,7 +291,7 @@
     <script>
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
-        const DEFAULT_SUPABASE_URL = "https://uarxrkanmsungdubtpsy.supabase.co";
+        const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
         const DEFAULT_SUPABASE_ANON_KEY = ""; // Dán anon / publishable key (hoặc inject qua build step)
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
         const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
@@ -417,7 +417,8 @@
             const metaKey = document.querySelector('meta[name="supabase-anon-key"]')?.getAttribute("content") || "";
             const storedUrl = (localStorage.getItem(CFG_URL_KEY) || "").trim();
             const storedKey = (localStorage.getItem(CFG_KEY_KEY) || "").trim();
-            const url = (envObj.SUPABASE_URL || metaUrl || storedUrl || DEFAULT_SUPABASE_URL || "").trim();
+            const rawUrl = (envObj.SUPABASE_URL || metaUrl || storedUrl || DEFAULT_SUPABASE_URL || "").trim();
+            const url = rawUrl.replace(/\/rest\/v1\/?$/i, "");
             const key = (envObj.SUPABASE_ANON_KEY || metaKey || storedKey || DEFAULT_SUPABASE_ANON_KEY || "").trim();
             return { url, key };
         }
