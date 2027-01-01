@@ -183,6 +183,7 @@
                         <button type="button" data-route="customers" onclick="navigateTo('customers')" class="nav-item"><span>👥</span><span class="nav-label">Khách hàng</span></button>
                         <button type="button" data-route="illustration" onclick="openIllustrationLink()" class="nav-item" title="Mở https://summary.5waysinsurance.com/"><span>📊</span><span class="nav-label">Bảng minh họa ↗</span></button>
                         <button type="button" data-route="tasks" onclick="navigateTo('tasks')" class="nav-item"><span>✅</span><span class="nav-label">Task việc</span></button>
+                        <button type="button" data-route="notes" onclick="navigateTo('notes')" class="nav-item"><span>🗒️</span><span class="nav-label">Ghi chú</span></button>
                         <button type="button" data-route="gmail" onclick="navigateTo('gmail')" class="nav-item"><span>✉️</span><span class="nav-label">Gmail</span></button>
                         <button type="button" data-route="chat" onclick="navigateTo('chat')" class="nav-item"><span>💬</span><span class="nav-label">Chat nội bộ</span></button>
                         <button type="button" id="navSalesBtn" data-route="sales" onclick="navigateTo('sales')" class="nav-item"><span>🛡️</span><span class="nav-label">Phân quyền</span></button>
@@ -535,6 +536,8 @@
         let _notePositions = {};
         let _dragNoteState = null;
         let _customerNotesMap = {};
+        let _pinnedNoteIds = [];
+        let _noteSearchRouteQuery = "";
 
         const escapeHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const isAdminAccount = () => meProfile?.role === "admin";
@@ -1355,8 +1358,10 @@
                     cust.note = nextNote;
                 }
             }
+            loadNotePositions();
+            if (!_pinnedNoteIds.includes(String(id))) { _pinnedNoteIds.push(String(id)); savePinnedNotes(); }
             render();
-            showToast(customer_email ? "Đã lưu note & tự động nối vào ghi chú khách hàng." : "Đã lưu Sticky Note.");
+            showToast(customer_email ? "Đã lưu note vào mục Ghi chú & nối vào hồ sơ khách." : "Đã lưu note vào mục Ghi chú (có thể mở lại bất cứ lúc nào).");
         }
         async function deleteStickyNote(id) {
             const { error } = await sb.from("notes").delete().eq("id", id);
@@ -1998,6 +2003,27 @@
         });
         function loadNotePositions() {
             try { _notePositions = JSON.parse(localStorage.getItem(`nagency_note_pos_${meProfile?.id || "anon"}`) || "{}"); } catch (_) { _notePositions = {}; }
+            try { _pinnedNoteIds = JSON.parse(localStorage.getItem(`nagency_pinned_notes_${meProfile?.id || "anon"}`) || "[]"); } catch (_) { _pinnedNoteIds = []; }
+        }
+        function savePinnedNotes() {
+            try { localStorage.setItem(`nagency_pinned_notes_${meProfile?.id || "anon"}`, JSON.stringify(_pinnedNoteIds)); } catch (_) {}
+        }
+        function pinNoteToScreen(noteId) {
+            loadNotePositions();
+            const key = String(noteId);
+            if (!_pinnedNoteIds.includes(key)) _pinnedNoteIds.push(key);
+            savePinnedNotes();
+            activeRoute = "dashboard";
+            render();
+            showToast("Đã ghim Sticky Note ra màn hình.");
+        }
+        function unpinNoteFromScreen(noteId) {
+            loadNotePositions();
+            const key = String(noteId);
+            _pinnedNoteIds = _pinnedNoteIds.filter((id) => id !== key);
+            savePinnedNotes();
+            render();
+            showToast("Đã thu note vào mục Ghi chú.");
         }
         function openCustomerDetailPage(customerId) {
             const c = customers.find((item) => String(item.id) === String(customerId));
@@ -2119,33 +2145,27 @@
                 });
 
                 loadNotePositions();
-                const floatingNotesHtml = filteredNotes.slice(0, 4).map((n, i) => {
-                    const pos = _notePositions[n.id] || { left: 196 + i * 36, top: 132 + i * 28 };
+                const pinnedNotes = notes.filter((n) => _pinnedNoteIds.includes(String(n.id)));
+                const floatingNotesHtml = pinnedNotes.map((n, i) => {
+                    const pos = _notePositions[n.id] || { left: 205 + i * 36, top: 150 + i * 28 };
                     return `<div id="floatingNote_${n.id}" class="floating-note-card rounded-2xl border border-[#d6d9d7] p-3 text-xs" style="left:${pos.left}px;top:${pos.top}px;background:${escapeHtml(n.color || "#fef9c3")}">
                         <div class="floating-note-drag flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-black/10" onmousedown="startDragFloatingNote(event, '${n.id}')">
-                            <span class="font-extrabold text-[#143829] truncate">⠿ ${escapeHtml(n.title || "Note")}</span>
-                            <button type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-black/10 cursor-pointer" onclick="deleteStickyNote('${n.id}')">✕</button>
+                            <input id="noteTitle_${n.id}" type="text" class="bg-transparent font-extrabold text-[#143829] w-full outline-none truncate" value="${escapeHtml(n.title || "Note")}" placeholder="Tiêu đề note..." />
+                            <button type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-black/10 cursor-pointer shrink-0" title="Thu vào mục Ghi chú" onclick="unpinNoteFromScreen('${n.id}')">✕</button>
                         </div>
                         <textarea id="noteContent_${n.id}" rows="3" class="w-full bg-white/75 rounded-lg p-1.5 text-[11px] outline-none border border-black/10">${escapeHtml(n.content || "")}</textarea>
                         <div class="mt-1.5 flex items-center justify-between gap-1">
-                            <input id="noteTitle_${n.id}" type="hidden" value="${escapeHtml(n.title || "Note")}" />
                             <input id="noteCust_${n.id}" type="hidden" value="${escapeHtml(n.customer_email || "")}" />
                             <input id="noteColor_${n.id}" type="color" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" value="${escapeHtml(n.color || "#fef9c3")}" />
-                            <button type="button" class="btn btn-primary btn-sm py-0.5 px-2 text-[11px]" onclick="saveStickyNote('${n.id}')">Lưu</button>
+                            <div class="flex items-center gap-1">
+                                <button type="button" class="btn btn-sm py-0.5 px-2 text-[10px]" onclick="navigateTo('notes')">Kho note</button>
+                                <button type="button" class="btn btn-primary btn-sm py-0.5 px-2 text-[11px]" onclick="saveStickyNote('${n.id}')">Lưu</button>
+                            </div>
                         </div>
                     </div>`;
                 }).join("");
                 area.innerHTML = `
                     ${floatingNotesHtml}
-                    <div class="card p-4 space-y-2.5 text-xs border-l-4 border-l-amber-400">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <div class="font-extrabold text-sm text-[#143829]">📌 Ghi chú nhanh (kéo thả note khắp màn hình)</div>
-                                <div class="text-[11px] text-[#5e6e65]">Kéo thanh ⠿ trên từng note để di chuyển tự do quanh màn hình.</div>
-                            </div>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="addStickyNote()">+ Thêm Note nổi</button>
-                        </div>
-                    </div>
                     ${app.showBanner !== false ? `
                     <div class="holiday-hero-banner px-6 py-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
                         <div class="lg:col-span-8 space-y-1.5">
@@ -2154,10 +2174,16 @@
                             <p class="text-xs sm:text-sm opacity-90">${escapeHtml(app.sublineText)}</p>
                             <div class="pt-1 flex flex-wrap items-center gap-2"><span class="holiday-pill-btn">${escapeHtml(app.pillText)}</span></div>
                         </div>
-                        <div class="lg:col-span-4 flex items-center justify-end gap-2 flex-wrap">
-                            ${app.bannerImage ? `<img src="${escapeHtml(app.bannerImage)}" alt="Banner" class="max-h-28 rounded-2xl object-contain bg-white/10 p-1" />` : ""}
-                            <button type="button" class="btn btn-sm" onclick="openIllustrationLink()">📊 Bảng minh họa ↗</button>
-                            <button type="button" class="btn btn-accent btn-sm" onclick="openEmailModal()">✉️ Soạn Gmail</button>
+                        <div class="lg:col-span-4 flex flex-col items-end gap-2">
+                            <div class="flex items-center justify-end gap-2 flex-wrap">
+                                ${app.bannerImage ? `<img src="${escapeHtml(app.bannerImage)}" alt="Banner" class="max-h-24 rounded-2xl object-contain bg-white/10 p-1" />` : ""}
+                                <button type="button" class="btn btn-sm" onclick="openIllustrationLink()">📊 Bảng minh họa ↗</button>
+                                <button type="button" class="btn btn-accent btn-sm" onclick="openEmailModal()">✉️ Soạn Gmail</button>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" class="btn btn-sm py-1 px-2.5 text-[11px]" onclick="addStickyNote()">+ Note nổi</button>
+                                <button type="button" class="btn btn-sm py-1 px-2.5 text-[11px]" onclick="navigateTo('notes')">🗒️ Ghi chú (${notes.length})</button>
+                            </div>
                         </div>
                     </div>` : ""}
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2515,6 +2541,47 @@
                                     </div>
                                 </div>`;
                             }).join("") || `<div class="py-6 text-center text-[#5e6e65]">Không có task phù hợp.</div>`}
+                        </div>
+                    </div>`;
+                return;
+            }
+
+            if (activeRoute === "notes") {
+                document.getElementById("headerPageTitle").textContent = "Ghi chú (Sticky Notes)";
+                loadNotePositions();
+                const q = _noteSearchRouteQuery.trim().toLowerCase();
+                const list = notes.filter((n) => !q || `${n.title || ""} ${n.content || ""} ${getCustomerNameByEmail(n.customer_email || "")}`.toLowerCase().includes(q));
+                area.innerHTML = `
+                    <div class="card p-5 space-y-4 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                            <div>
+                                <div class="text-sm font-extrabold text-[#143829]">🗒️ Kho Sticky Note đã lưu (${notes.length})</div>
+                                <div class="text-[11px] text-[#5e6e65]">Mọi note sau khi lưu đều tự động nằm tại đây để mở lại, ghim ra màn hình hoặc chỉnh sửa bất cứ lúc nào.</div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="text" class="field-input max-w-[220px] py-1.5" value="${escapeHtml(_noteSearchRouteQuery)}" placeholder="Tìm tiêu đề, nội dung, khách..." oninput="_noteSearchRouteQuery=this.value;render();" />
+                                <button type="button" class="btn btn-primary btn-sm" onclick="addStickyNote()">+ Tạo Note mới</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            ${list.map((n) => {
+                                const isPinned = _pinnedNoteIds.includes(String(n.id));
+                                const custName = getCustomerNameByEmail(n.customer_email || "");
+                                return `<div class="rounded-2xl border border-[#e6e2d8] p-4 shadow-sm space-y-2.5" style="background:${escapeHtml(n.color || "#fef9c3")}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-extrabold text-sm text-[#143829] truncate">${escapeHtml(n.title || "Note")}</div>
+                                            <div class="text-[10px] text-[#5e6e65]">${n.updated_at ? new Date(n.updated_at).toLocaleString("vi-VN") : "Chưa lưu"}${custName ? ` · ${escapeHtml(custName)}` : ""}</div>
+                                        </div>
+                                        <span class="badge ${isPinned ? "bg-[#143829] text-white" : "bg-white/80 text-[#143829]"}">${isPinned ? "Đang ghim" : "Đã lưu"}</span>
+                                    </div>
+                                    <div class="rounded-xl bg-white/75 p-2.5 text-xs text-[#1b2a22] whitespace-pre-wrap max-h-36 overflow-y-auto border border-black/10">${escapeHtml(n.content || "(Trống)")}</div>
+                                    <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                                        <button type="button" class="btn btn-primary btn-sm" onclick="${isPinned ? `unpinNoteFromScreen('${n.id}')` : `pinNoteToScreen('${n.id}')`}">${isPinned ? "Thu khỏi màn hình" : "📌 Mở / Ghim Note"}</button>
+                                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteStickyNote('${n.id}')">Xóa</button>
+                                    </div>
+                                </div>`;
+                            }).join("") || `<div class="col-span-full py-8 text-center text-[#5e6e65]">Chưa có ghi chú nào được lưu.</div>`}
                         </div>
                     </div>`;
                 return;
