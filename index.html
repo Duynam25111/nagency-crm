@@ -83,6 +83,9 @@
         .family-tag-chip:hover { background: #bae6fd; color: #0c4a6e; }
         @keyframes rowHighlightPulse { 0% { background-color: #fef08a; } 100% { background-color: transparent; } }
         .row-highlight { animation: rowHighlightPulse 2.4s ease-out; }
+        .floating-note-card { position: fixed; z-index: 55; width: 290px; max-width: calc(100vw - 24px); cursor: default; box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18); }
+        .floating-note-drag { cursor: grab; user-select: none; }
+        .floating-note-drag:active { cursor: grabbing; }
     </style>
 </head>
 <body>
@@ -102,9 +105,13 @@
                 <span id="gateThemePill" class="px-3 py-1 rounded-full text-xs font-bold bg-white/85 text-[#0369a1] border border-[#7dd3fc]">Online Production</span>
             </div>
 
-            <div class="my-6 rounded-2xl bg-white/95 border border-[#bae6fd] p-4 sm:p-5 shadow-md space-y-3">
-                <div class="text-xs font-extrabold text-[#0c4a6e]">Cấu hình kết nối Supabase (Project Settings → API)</div>
-                <div class="space-y-2">
+            <div class="my-6 rounded-2xl bg-white/95 border border-[#bae6fd] p-5 sm:p-6 shadow-md space-y-3">
+                <span id="gateAuthBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800">NAGENCY WORKSPACE</span>
+                <h2 id="gateHeroHeadline" class="text-xl sm:text-2xl font-extrabold text-[#0c4a6e]">Chào mừng tới NAgency CRM</h2>
+                <p id="gateHeroSubline" class="text-xs sm:text-sm text-[#334155]">Quản lý hồ sơ khách hàng, bàn giao task, theo dõi Consent và gửi Gmail bảo mật.</p>
+                <img id="gateHeroImage" src="" alt="" class="hidden w-full max-h-48 object-cover rounded-xl border border-[#bae6fd]" />
+                <div id="cfgSupabasePanel" class="hidden pt-2 border-t border-[#e2e8f0] space-y-2">
+                    <div class="text-xs font-extrabold text-[#0c4a6e]">Cấu hình kết nối Supabase (Project Settings → API)</div>
                     <input id="cfgSupabaseUrl" type="text" class="field-input text-xs" placeholder="https://uarxrkanmsunqdubtpsv.supabase.co" />
                     <input id="cfgSupabaseKey" type="text" class="field-input text-xs" placeholder="Supabase anon / publishable key" />
                     <div class="flex items-center justify-between gap-2">
@@ -467,7 +474,11 @@
             badgeText: "SEASONAL WORKSPACE",
             pillText: "HOLIDAY EDITION",
             headlineText: "Chào mừng tới NAgency CRM",
-            sublineText: "Theo dõi khách hàng, task việc và tích hợp Gmail trực tiếp."
+            sublineText: "Theo dõi khách hàng, task việc và tích hợp Gmail trực tiếp.",
+            authBadgeText: "NAGENCY WORKSPACE",
+            authHeadline: "Chào mừng tới NAgency CRM",
+            authSubline: "Quản lý hồ sơ khách hàng, bàn giao task, theo dõi Consent và gửi Gmail bảo mật.",
+            authImage: ""
         };
 
         let sb = null;
@@ -521,6 +532,9 @@
         let _handoverCustomerId = null;
         let _detailCustomerId = null;
         let _customerDocsMap = {};
+        let _notePositions = {};
+        let _dragNoteState = null;
+        let _customerNotesMap = {};
 
         const escapeHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const isAdminAccount = () => meProfile?.role === "admin";
@@ -754,6 +768,17 @@
             if (hSub) hSub.textContent = `HỆ THỐNG ${agencyName.toUpperCase()}`;
             const pill = document.getElementById("gateThemePill");
             if (pill) pill.textContent = preset.label;
+            const gBadge = document.getElementById("gateAuthBadge");
+            const gHead = document.getElementById("gateHeroHeadline");
+            const gSub = document.getElementById("gateHeroSubline");
+            const gImg = document.getElementById("gateHeroImage");
+            if (gBadge) gBadge.textContent = app.authBadgeText || "NAGENCY WORKSPACE";
+            if (gHead) gHead.textContent = app.authHeadline || "Chào mừng tới NAgency CRM";
+            if (gSub) gSub.textContent = app.authSubline || "Quản lý hồ sơ khách hàng, bàn giao task, theo dõi Consent và gửi Gmail bảo mật.";
+            if (gImg) {
+                if (app.authImage) { gImg.src = app.authImage; gImg.classList.remove("hidden"); }
+                else { gImg.src = ""; gImg.classList.add("hidden"); }
+            }
         }
         function updateAppearanceDraft(key, value, rerender = true) {
             _appearanceDraft = { ...getEffectiveAppearance(), [key]: value };
@@ -1884,11 +1909,106 @@
                 return true;
             });
         }
+        function canAccessCustomerProfile(customer) {
+            if (!customer || !meProfile) return false;
+            if (isAdminAccount()) return true;
+            const email = (customer.email || "").trim().toLowerCase();
+            if (!email) return customer.owner_id === meProfile.id;
+            const relatedTasks = tasks.filter((t) => (t.customer_email || "").trim().toLowerCase() === email);
+            if (!relatedTasks.length) return true;
+            const assignedToMe = relatedTasks.filter((t) => t.owner_id === meProfile.id);
+            if (!assignedToMe.length) return customer.owner_id === meProfile.id;
+            return assignedToMe.some((t) => !t.done);
+        }
+        function getCustomerDetailNotes(customerId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            const cloudList = Array.isArray(c?.detail_notes) ? c.detail_notes : [];
+            const localList = Array.isArray(_customerNotesMap[String(customerId)]) ? _customerNotesMap[String(customerId)] : [];
+            return cloudList.length ? cloudList : localList;
+        }
+        function saveCustomerDetailNotesLocal(customerId, list) {
+            try {
+                const key = `nagency_cust_notes_${meProfile?.id || "anon"}`;
+                const all = JSON.parse(localStorage.getItem(key) || "{}");
+                all[String(customerId)] = list;
+                localStorage.setItem(key, JSON.stringify(all));
+                _customerNotesMap = all;
+            } catch (_) {}
+        }
+        function loadCustomerDetailNotesLocal() {
+            try {
+                const key = `nagency_cust_notes_${meProfile?.id || "anon"}`;
+                _customerNotesMap = JSON.parse(localStorage.getItem(key) || "{}");
+            } catch (_) { _customerNotesMap = {}; }
+        }
+        async function addCustomerDetailNote(customerId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c || !canAccessCustomerProfile(c)) { showToast("Bạn không còn quyền chỉnh sửa hồ sơ này."); return; }
+            const title = (document.getElementById("custDetailNoteTitle")?.value || "").trim() || "Ghi chú";
+            const content = (document.getElementById("custDetailNoteContent")?.value || "").trim();
+            if (!content) { showToast("Vui lòng nhập nội dung ghi chú."); return; }
+            const nowIso = new Date().toISOString();
+            const item = {
+                id: `cn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title,
+                content,
+                author: meProfile?.full_name || meProfile?.email || "NAgency",
+                updated_at: nowIso
+            };
+            const next = [item, ...getCustomerDetailNotes(customerId)];
+            c.detail_notes = next;
+            saveCustomerDetailNotesLocal(customerId, next);
+            if (sb) await sb.from("customers").update({ detail_notes: next, updated_at: nowIso }).eq("id", c.id).catch(() => {});
+            render();
+            showToast("Đã thêm ghi chú vào hồ sơ khách hàng.");
+        }
+        async function deleteCustomerDetailNote(customerId, noteId) {
+            const c = customers.find((item) => String(item.id) === String(customerId));
+            if (!c) return;
+            const next = getCustomerDetailNotes(customerId).filter((n) => String(n.id) !== String(noteId));
+            c.detail_notes = next;
+            saveCustomerDetailNotesLocal(customerId, next);
+            if (sb) await sb.from("customers").update({ detail_notes: next, updated_at: new Date().toISOString() }).eq("id", c.id).catch(() => {});
+            render();
+            showToast("Đã xóa ghi chú.");
+        }
+        function startDragFloatingNote(e, noteId) {
+            if (e.target.closest("button,input,textarea,select")) return;
+            const card = document.getElementById(`floatingNote_${noteId}`);
+            if (!card) return;
+            const rect = card.getBoundingClientRect();
+            _dragNoteState = { id: noteId, offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top };
+        }
+        document.addEventListener("mousemove", (e) => {
+            if (!_dragNoteState) return;
+            const card = document.getElementById(`floatingNote_${_dragNoteState.id}`);
+            if (!card) return;
+            const left = Math.max(8, Math.min(window.innerWidth - card.offsetWidth - 8, e.clientX - _dragNoteState.offsetX));
+            const top = Math.max(44, Math.min(window.innerHeight - card.offsetHeight - 8, e.clientY - _dragNoteState.offsetY));
+            card.style.left = `${left}px`;
+            card.style.top = `${top}px`;
+            card.style.right = "auto";
+            card.style.bottom = "auto";
+            _notePositions[_dragNoteState.id] = { left, top };
+        });
+        document.addEventListener("mouseup", () => {
+            if (!_dragNoteState) return;
+            try { localStorage.setItem(`nagency_note_pos_${meProfile?.id || "anon"}`, JSON.stringify(_notePositions)); } catch (_) {}
+            _dragNoteState = null;
+        });
+        function loadNotePositions() {
+            try { _notePositions = JSON.parse(localStorage.getItem(`nagency_note_pos_${meProfile?.id || "anon"}`) || "{}"); } catch (_) { _notePositions = {}; }
+        }
         function openCustomerDetailPage(customerId) {
             const c = customers.find((item) => String(item.id) === String(customerId));
             if (!c) { showToast("Không tìm thấy hồ sơ khách hàng."); return; }
+            if (!canAccessCustomerProfile(c)) {
+                showToast("Task đã hoàn tất — tài khoản Sale không còn quyền truy cập hồ sơ này.");
+                return;
+            }
             _detailCustomerId = String(c.id);
             loadCustomerDocs();
+            loadCustomerDetailNotesLocal();
             activeRoute = "customer-detail";
             render();
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1998,7 +2118,34 @@
                     return `${n.title || ""} ${n.content || ""} ${email} ${getCustomerNameByEmail(email)}`.toLowerCase().includes(noteQuery);
                 });
 
+                loadNotePositions();
+                const floatingNotesHtml = filteredNotes.slice(0, 4).map((n, i) => {
+                    const pos = _notePositions[n.id] || { left: 196 + i * 36, top: 132 + i * 28 };
+                    return `<div id="floatingNote_${n.id}" class="floating-note-card rounded-2xl border border-[#d6d9d7] p-3 text-xs" style="left:${pos.left}px;top:${pos.top}px;background:${escapeHtml(n.color || "#fef9c3")}">
+                        <div class="floating-note-drag flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-black/10" onmousedown="startDragFloatingNote(event, '${n.id}')">
+                            <span class="font-extrabold text-[#143829] truncate">⠿ ${escapeHtml(n.title || "Note")}</span>
+                            <button type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-black/10 cursor-pointer" onclick="deleteStickyNote('${n.id}')">✕</button>
+                        </div>
+                        <textarea id="noteContent_${n.id}" rows="3" class="w-full bg-white/75 rounded-lg p-1.5 text-[11px] outline-none border border-black/10">${escapeHtml(n.content || "")}</textarea>
+                        <div class="mt-1.5 flex items-center justify-between gap-1">
+                            <input id="noteTitle_${n.id}" type="hidden" value="${escapeHtml(n.title || "Note")}" />
+                            <input id="noteCust_${n.id}" type="hidden" value="${escapeHtml(n.customer_email || "")}" />
+                            <input id="noteColor_${n.id}" type="color" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" value="${escapeHtml(n.color || "#fef9c3")}" />
+                            <button type="button" class="btn btn-primary btn-sm py-0.5 px-2 text-[11px]" onclick="saveStickyNote('${n.id}')">Lưu</button>
+                        </div>
+                    </div>`;
+                }).join("");
                 area.innerHTML = `
+                    ${floatingNotesHtml}
+                    <div class="card p-4 space-y-2.5 text-xs border-l-4 border-l-amber-400">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="font-extrabold text-sm text-[#143829]">📌 Ghi chú nhanh (kéo thả note khắp màn hình)</div>
+                                <div class="text-[11px] text-[#5e6e65]">Kéo thanh ⠿ trên từng note để di chuyển tự do quanh màn hình.</div>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addStickyNote()">+ Thêm Note nổi</button>
+                        </div>
+                    </div>
                     ${app.showBanner !== false ? `
                     <div class="holiday-hero-banner px-6 py-5 grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
                         <div class="lg:col-span-8 space-y-1.5">
@@ -2175,7 +2322,27 @@
                             </div>
 
                             <div class="card p-5 space-y-2.5">
-                                <div class="font-extrabold text-sm text-[#143829]">✅ Task liên quan (${custTasks.length})</div>
+                                <div class="card p-5 space-y-3">
+                                <div class="font-extrabold text-sm text-[#143829]">🗒️ Ghi chú hồ sơ khách hàng (${getCustomerDetailNotes(c.id).length})</div>
+                                <div class="space-y-2">
+                                    <input id="custDetailNoteTitle" type="text" class="field-input py-1.5 text-xs" placeholder="Tiêu đề ghi chú (VD: Phỏng vấn, Giấy tờ, Lịch hẹn...)" />
+                                    <textarea id="custDetailNoteContent" rows="2" class="field-textarea text-xs" placeholder="Nhập nội dung ghi chú mới..."></textarea>
+                                    <div class="flex justify-end"><button type="button" class="btn btn-primary btn-sm" onclick="addCustomerDetailNote('${c.id}')">+ Thêm ghi chú</button></div>
+                                </div>
+                                <div class="space-y-2 max-h-[260px] overflow-y-auto">
+                                    ${getCustomerDetailNotes(c.id).map((n) => `
+                                        <div class="rounded-xl border border-[#e6e2d8] bg-[#fefce8] p-3 space-y-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="font-bold text-[#143829]">${escapeHtml(n.title || "Ghi chú")}</div>
+                                                <button type="button" class="text-[11px] text-red-700 font-bold cursor-pointer" onclick="deleteCustomerDetailNote('${c.id}','${escapeHtml(n.id)}')">✕</button>
+                                            </div>
+                                            <div class="text-[#1b2a22] whitespace-pre-wrap">${escapeHtml(n.content || "")}</div>
+                                            <div class="text-[10px] text-[#5e6e65]">Cập nhật: ${escapeHtml(n.updated_at ? new Date(n.updated_at).toLocaleString("vi-VN") : "—")} · ${escapeHtml(n.author || "")}</div>
+                                        </div>`).join("") || `<div class="text-[11px] text-[#5e6e65]">Chưa có ghi chú nào cho khách hàng này.</div>`}
+                                </div>
+                            </div>
+
+                            <div class="font-extrabold text-sm text-[#143829]">✅ Task liên quan (${custTasks.length})</div>
                                 ${custTasks.length ? custTasks.map((t) => `<button type="button" onclick="openTaskDetailModal('${t.id}')" class="w-full text-left rounded-xl border border-[#e6e2d8] p-2.5 hover:bg-[#faf9f5] cursor-pointer"><div class="font-bold text-[#143829] truncate">${escapeHtml(t.title)}</div><div class="text-[10px] text-[#5e6e65]">Phụ trách: ${escapeHtml(getProfileNameById(t.owner_id))} · Hạn: ${escapeHtml(t.due_date || "—")}</div></button>`).join("") : `<div class="text-[11px] text-[#5e6e65]">Chưa có task gắn với khách này.</div>`}
                             </div>
 
@@ -2459,6 +2626,19 @@
                             <div><label class="block font-bold mb-1">Tiêu đề chính</label><input type="text" class="field-input" value="${escapeHtml(app.headlineText)}" oninput="updateAppearanceDraft('headlineText',this.value,false)" /></div>
                             <div><label class="block font-bold mb-1">Mô tả phụ</label><input type="text" class="field-input" value="${escapeHtml(app.sublineText)}" oninput="updateAppearanceDraft('sublineText',this.value,false)" /></div>
                         </div>
+                        <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3.5 space-y-2.5">
+                            <div class="font-bold text-[#143829]">Nội dung &amp; hình ảnh hiển thị ngoài trang đăng nhập</div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                <input type="text" class="field-input text-xs" value="${escapeHtml(app.authBadgeText || "")}" placeholder="Badge đăng nhập" oninput="updateAppearanceDraft('authBadgeText',this.value,false)" />
+                                <input type="text" class="field-input text-xs" value="${escapeHtml(app.authHeadline || "")}" placeholder="Tiêu đề trang đăng nhập" oninput="updateAppearanceDraft('authHeadline',this.value,false)" />
+                                <input type="text" class="field-input text-xs md:col-span-2" value="${escapeHtml(app.authSubline || "")}" placeholder="Mô tả trang đăng nhập" oninput="updateAppearanceDraft('authSubline',this.value,false)" />
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="file" accept="image/*" class="text-[11px]" onchange="handleAppearanceFileUpload(event,'authImage')" />
+                                ${app.authImage ? `<img src="${escapeHtml(app.authImage)}" class="h-12 rounded-lg object-cover border" /><button type="button" class="btn btn-sm" onclick="updateAppearanceDraft('authImage','')">Gỡ ảnh</button>` : ""}
+                            </div>
+                        </div>
+
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                             <div class="rounded-xl border p-3 space-y-2"><div class="font-bold">Ảnh nền trang chủ</div><input type="file" accept="image/*" class="text-[11px]" onchange="handleAppearanceFileUpload(event,'backgroundImage')" />${app.backgroundImage ? `<img src="${escapeHtml(app.backgroundImage)}" class="media-preview-thumb" /><button type="button" class="btn btn-sm" onclick="updateAppearanceDraft('backgroundImage','')">Gỡ ảnh</button>` : ""}</div>
                             <div class="rounded-xl border p-3 space-y-2"><div class="font-bold">Dải đầu trang</div><input type="file" accept="image/*" class="text-[11px]" onchange="handleAppearanceFileUpload(event,'topGarlandImage')" />${app.topGarlandImage ? `<img src="${escapeHtml(app.topGarlandImage)}" class="media-preview-thumb" /><button type="button" class="btn btn-sm" onclick="updateAppearanceDraft('topGarlandImage','')">Gỡ ảnh</button>` : ""}</div>
