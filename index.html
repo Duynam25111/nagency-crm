@@ -179,7 +179,7 @@
                         <button type="button" data-route="gmail" onclick="navigateTo('gmail')" class="nav-item"><span>✉️</span><span class="nav-label">Gmail</span></button>
                         <button type="button" data-route="chat" onclick="navigateTo('chat')" class="nav-item"><span>💬</span><span class="nav-label">Chat nội bộ</span></button>
                         <button type="button" id="navSalesBtn" data-route="sales" onclick="navigateTo('sales')" class="nav-item"><span>🛡️</span><span class="nav-label">Phân quyền</span></button>
-                        <button type="button" data-route="settings" onclick="navigateTo('settings')" class="nav-item"><span>⚙️</span><span class="nav-label">Cài đặt</span></button>
+                        <button type="button" id="navSettingsBtn" data-route="settings" onclick="navigateTo('settings')" class="nav-item"><span>⚙️</span><span class="nav-label">Cài đặt</span></button>
                     </nav>
                 </div>
                 <div class="pt-3 border-t border-white/15 space-y-2">
@@ -196,8 +196,22 @@
                         <div id="headerAgencySub" class="text-[11px] font-bold uppercase tracking-wider text-[#5e6e65]">HỆ THỐNG NAGENCY CRM</div>
                         <h2 id="headerPageTitle" class="text-lg sm:text-xl font-extrabold text-[#143829]">Trang chủ &amp; Thống kê</h2>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 relative">
                         <button type="button" onclick="refreshAllFromCloud()" class="btn btn-sm">↻ Đồng bộ</button>
+                        <div class="relative">
+                            <button type="button" id="notifBellBtn" onclick="toggleNotifPanel()" class="btn btn-sm relative" title="Thông báo hệ thống">
+                                🔔
+                                <span id="notifBellCount" class="hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold leading-none">0</span>
+                            </button>
+                            <div id="notifDropdownPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 max-h-[420px] overflow-y-auto card p-3 z-50 shadow-xl space-y-2 text-xs">
+                                <div class="flex items-center justify-between border-b pb-2">
+                                    <div class="font-extrabold text-[#143829]">🔔 Thông báo hoạt động</div>
+                                    <button type="button" onclick="markAllNotificationsRead()" class="text-[11px] font-bold text-[#0284c7] hover:underline cursor-pointer">Đánh dấu đã đọc</button>
+                                </div>
+                                <div id="notifListBody" class="space-y-1.5"></div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="openChangePasswordModal()" class="btn btn-sm" title="Đổi mật khẩu tài khoản">🔑 Đổi mật khẩu</button>
                         <button type="button" onclick="toggleChatDrawer()" class="btn btn-sm">💬 Chat nhỏ</button>
                         <span id="headerSyncStatusBadge" class="badge bg-emerald-50 text-emerald-800 border border-emerald-200">● Supabase Cloud</span>
                     </div>
@@ -288,11 +302,36 @@
         </div>
     </div>
 
+    <!-- CHANGE PASSWORD MODAL -->
+    <div id="changePasswordModal" class="modal-backdrop" onclick="if(event.target===this)closeChangePasswordModal()">
+        <div class="card w-full max-w-md p-6 space-y-4 text-xs">
+            <div class="flex items-center justify-between border-b border-[#e6e2d8] pb-3">
+                <h3 class="text-base font-extrabold text-[#143829]">🔑 Đổi mật khẩu tài khoản</h3>
+                <button type="button" onclick="closeChangePasswordModal()" class="btn btn-sm">✕</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block font-bold mb-1">Mật khẩu mới</label>
+                    <input id="newPasswordInput" type="password" class="field-input" placeholder="Tối thiểu 6 ký tự" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Xác nhận mật khẩu mới</label>
+                    <input id="confirmPasswordInput" type="password" class="field-input" placeholder="Nhập lại mật khẩu mới" onkeydown="if(event.key==='Enter')submitChangePassword()" />
+                </div>
+                <div id="changePwNotice" class="hidden rounded-xl px-3 py-2 font-semibold border"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-[#e6e2d8]">
+                <button type="button" onclick="closeChangePasswordModal()" class="btn btn-sm">Hủy</button>
+                <button type="button" onclick="submitChangePassword()" class="btn btn-primary btn-sm">Cập nhật mật khẩu</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
         const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const DEFAULT_SUPABASE_ANON_KEY = ""; // Dán anon / publishable key (hoặc inject qua build step)
+        const DEFAULT_SUPABASE_ANON_KEY = ""; "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
         const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
         const CHAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
@@ -375,6 +414,9 @@
         let _chatTargetId = "ALL";
         let _chatReplyTo = null;
         let _chatPendingFile = { dock: null, page: null };
+        let _notifPanelOpen = false;
+        let _readNotifIds = new Set();
+        let _chatLastSeenAt = 0;
 
         const escapeHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const isAdminAccount = () => meProfile?.role === "admin";
@@ -518,7 +560,10 @@
             document.getElementById("sidebarAccountRole").textContent = prof.role === "admin" ? "Admin" : "Sale";
             const navSales = document.getElementById("navSalesBtn");
             if (navSales) navSales.style.display = prof.role === "admin" ? "flex" : "none";
+            const navSettings = document.getElementById("navSettingsBtn");
+            if (navSettings) navSettings.style.display = prof.role === "admin" ? "flex" : "none";
 
+            loadLocalReadStates();
             await refreshAllFromCloud(false);
             subscribeRealtime();
             showToast(`Xin chào ${prof.full_name || prof.email}!`);
@@ -1159,6 +1204,7 @@
         function toggleChatDrawer(forceOpen = null) {
             _chatDrawerOpen = typeof forceOpen === "boolean" ? forceOpen : !_chatDrawerOpen;
             document.getElementById("internalChatDrawer")?.classList.toggle("open", _chatDrawerOpen);
+            if (_chatDrawerOpen) markChatAsRead();
             renderChatDock();
             if (_chatDrawerOpen) setTimeout(() => document.getElementById("drawerChatInput")?.focus(), 50);
         }
@@ -1215,8 +1261,12 @@
             if (!meProfile) return;
             populateChatRecipientSelects();
             const visibleAll = chats.filter(canViewChat);
+            const unreadCount = visibleAll.filter((m) => m.sender_id !== meProfile.id && (m.created_at ? new Date(m.created_at).getTime() : 0) > _chatLastSeenAt).length;
             const badge = document.getElementById("chatFabCount");
-            if (badge) badge.textContent = String(visibleAll.length);
+            if (badge) {
+                badge.textContent = String(unreadCount);
+                badge.classList.toggle("hidden", unreadCount === 0);
+            }
             const filtered = visibleAll.filter((m) => {
                 if (_chatTargetId === "ALL") return !m.is_private;
                 return m.is_private && ((m.sender_id === meProfile.id && m.recipient_id === _chatTargetId) || (m.sender_id === _chatTargetId && m.recipient_id === meProfile.id));
@@ -1293,7 +1343,184 @@
             sidebarCollapsed = !sidebarCollapsed;
             document.getElementById("mainSidebar")?.classList.toggle("collapsed", sidebarCollapsed);
         }
-        function navigateTo(r) { activeRoute = r; render(); }
+        function navigateTo(r) {
+            if ((r === "sales" || r === "settings") && !isAdminAccount()) {
+                showToast("Chỉ Admin mới có quyền truy cập mục này.");
+                return;
+            }
+            activeRoute = r;
+            render();
+        }
+
+        // ================= NOTIFICATIONS (BELL) =================
+        function getNotifStorageKey() { return `nagency_notif_read_${meProfile?.id || "anon"}`; }
+        function getChatSeenStorageKey() { return `nagency_chat_seen_${meProfile?.id || "anon"}`; }
+        function loadLocalReadStates() {
+            try {
+                const rawNotif = localStorage.getItem(getNotifStorageKey());
+                _readNotifIds = new Set(rawNotif ? JSON.parse(rawNotif) : []);
+            } catch (_) { _readNotifIds = new Set(); }
+            _chatLastSeenAt = Number(localStorage.getItem(getChatSeenStorageKey()) || 0);
+        }
+        function buildNotificationsList() {
+            const items = [];
+            const todayIso = new Date().toISOString().slice(0, 10);
+            // 1. Birthdays today
+            getUpcomingBirthdays(0).forEach(({ customer: c, ageTurning }) => {
+                items.push({
+                    id: `bday_${c.id}_${todayIso}`,
+                    icon: "🎂",
+                    title: `Sinh nhật hôm nay: ${c.name}`,
+                    desc: `${ageTurning ? `Tròn ${ageTurning} tuổi · ` : ""}${c.email || c.cell_phone || "Chưa có liên hệ"}`,
+                    time: todayIso,
+                    action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); if (c.email) openEmailModal(c.email, `Chúc mừng sinh nhật ${c.name} — NAgency`, `Chúc ${c.name} sinh nhật vui vẻ, sức khỏe dồi dào và bình an!`); else navigateTo("customers"); }
+                });
+            });
+            // 2. Consent sent
+            customers.filter((c) => Boolean(c.consent_sent_at)).slice(0, 10).forEach((c) => {
+                items.push({
+                    id: `consent_${c.id}_${c.consent_sent_at}`,
+                    icon: "📝",
+                    title: `Đã gửi Consent: ${c.name}`,
+                    desc: `Ngày gửi: ${c.consent_sent_at} · ${c.email || "—"}`,
+                    time: c.updated_at || c.created_at || "",
+                    action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); navigateTo("customers"); }
+                });
+            });
+            // 3. Recent emails
+            emails.slice(0, 8).forEach((m) => {
+                items.push({
+                    id: `email_${m.id}`,
+                    icon: "✉️",
+                    title: `${m.folder === "drafts" ? "Nháp email" : "Đã gửi email"}: ${m.subject}`,
+                    desc: `Tới: ${m.to_addr || "—"}`,
+                    time: m.sent_at || "",
+                    action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); navigateTo("gmail"); }
+                });
+            });
+            // 4. Completed tasks
+            tasks.filter((t) => Boolean(t.done)).slice(0, 8).forEach((t) => {
+                items.push({
+                    id: `task_done_${t.id}`,
+                    icon: "✅",
+                    title: `Task đã hoàn thành: ${t.title}`,
+                    desc: `Khách: ${t.customer_email || "Nội bộ"} · Hạn: ${t.due_date || "—"}`,
+                    time: t.created_at || "",
+                    action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); navigateTo("tasks"); }
+                });
+            });
+            return items;
+        }
+        let _lastBuiltNotifs = [];
+        function renderNotificationBell() {
+            if (!meProfile) return;
+            _lastBuiltNotifs = buildNotificationsList();
+            const unreadCount = _lastBuiltNotifs.filter((n) => !_readNotifIds.has(n.id)).length;
+            const badge = document.getElementById("notifBellCount");
+            if (badge) {
+                badge.textContent = String(unreadCount);
+                badge.classList.toggle("hidden", unreadCount === 0);
+            }
+            const body = document.getElementById("notifListBody");
+            if (body) {
+                body.innerHTML = _lastBuiltNotifs.length ? _lastBuiltNotifs.map((n, idx) => {
+                    const isRead = _readNotifIds.has(n.id);
+                    return `<button type="button" onclick="handleNotifClick(${idx})" class="w-full text-left rounded-xl p-2.5 border transition cursor-pointer ${isRead ? "bg-white border-[#e6e2d8] opacity-75" : "bg-sky-50/70 border-sky-200"} hover:bg-[#f3f5f4]">
+                        <div class="flex items-start gap-2">
+                            <span class="text-sm leading-none mt-0.5">${n.icon}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-[#143829] truncate">${escapeHtml(n.title)}</div>
+                                <div class="text-[11px] text-[#5e6e65] truncate">${escapeHtml(n.desc)}</div>
+                            </div>
+                            ${!isRead ? `<span class="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0"></span>` : ""}
+                        </div>
+                    </button>`;
+                }).join("") : `<div class="text-center text-[#5e6e65] py-6">Chưa có thông báo nào.</div>`;
+            }
+        }
+        function handleNotifClick(idx) {
+            const item = _lastBuiltNotifs[idx];
+            if (!item) return;
+            _readNotifIds.add(item.id);
+            localStorage.setItem(getNotifStorageKey(), JSON.stringify(Array.from(_readNotifIds)));
+            renderNotificationBell();
+            if (typeof item.action === "function") item.action();
+        }
+        function toggleNotifPanel() {
+            _notifPanelOpen = !_notifPanelOpen;
+            document.getElementById("notifDropdownPanel")?.classList.toggle("hidden", !_notifPanelOpen);
+            if (_notifPanelOpen) renderNotificationBell();
+        }
+        function markAllNotificationsRead() {
+            _lastBuiltNotifs.forEach((n) => _readNotifIds.add(n.id));
+            localStorage.setItem(getNotifStorageKey(), JSON.stringify(Array.from(_readNotifIds)));
+            renderNotificationBell();
+            showToast("Đã đánh dấu đọc tất cả thông báo.");
+        }
+
+        // ================= CHAT READ TRACKING =================
+        function markChatAsRead() {
+            if (!meProfile) return;
+            const latestMs = chats.filter(canViewChat).reduce((max, m) => Math.max(max, m.created_at ? new Date(m.created_at).getTime() : 0), Date.now());
+            _chatLastSeenAt = Math.max(_chatLastSeenAt, latestMs);
+            localStorage.setItem(getChatSeenStorageKey(), String(_chatLastSeenAt));
+            const badge = document.getElementById("chatFabCount");
+            if (badge) { badge.textContent = "0"; badge.classList.add("hidden"); }
+        }
+
+        // ================= CHANGE PASSWORD =================
+        function openChangePasswordModal() {
+            const np = document.getElementById("newPasswordInput");
+            const cp = document.getElementById("confirmPasswordInput");
+            const nb = document.getElementById("changePwNotice");
+            if (np) np.value = "";
+            if (cp) cp.value = "";
+            if (nb) { nb.className = "hidden"; nb.textContent = ""; }
+            document.getElementById("changePasswordModal")?.classList.add("open");
+            setTimeout(() => np?.focus(), 50);
+        }
+        function closeChangePasswordModal() {
+            document.getElementById("changePasswordModal")?.classList.remove("open");
+        }
+        async function submitChangePassword() {
+            const pw = (document.getElementById("newPasswordInput")?.value || "").trim();
+            const confirmPw = (document.getElementById("confirmPasswordInput")?.value || "").trim();
+            const nb = document.getElementById("changePwNotice");
+            const setNotice = (msg, ok = false) => {
+                if (!nb) return;
+                nb.className = `rounded-xl px-3 py-2 font-semibold border ${ok ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-red-50 text-red-700 border-red-200"}`;
+                nb.textContent = msg;
+            };
+            if (pw.length < 6) { setNotice("Mật khẩu mới phải có ít nhất 6 ký tự."); return; }
+            if (pw !== confirmPw) { setNotice("Mật khẩu xác nhận không khớp."); return; }
+            const { error } = await sb.auth.updateUser({ password: pw });
+            if (error) { setNotice("Lỗi đổi mật khẩu: " + error.message); return; }
+            setNotice("Đổi mật khẩu thành công!", true);
+            showToast("Đã cập nhật mật khẩu mới.");
+            setTimeout(() => closeChangePasswordModal(), 900);
+        }
+
+        // ================= ADMIN EDIT SALE NAME =================
+        async function editSaleFullName(id) {
+            if (!isAdminAccount()) return;
+            const p = profiles.find((x) => x.id === id);
+            if (!p) return;
+            const nextName = prompt("Nhập tên hiển thị mới cho nhân viên:", p.full_name || p.email || "");
+            if (nextName === null) return;
+            const trimmed = nextName.trim();
+            if (!trimmed) { showToast("Tên không được để trống."); return; }
+            const { error } = await sb.from("profiles").update({ full_name: trimmed }).eq("id", id);
+            if (error) { showToast("Lỗi cập nhật tên: " + error.message); return; }
+            p.full_name = trimmed;
+            if (meProfile?.id === id) {
+                meProfile.full_name = trimmed;
+                const sbName = document.getElementById("sidebarAccountName");
+                if (sbName) sbName.textContent = trimmed;
+            }
+            renderChatDock();
+            render();
+            showToast(`Đã đổi tên nhân viên thành "${trimmed}".`);
+        }
 
         // ================= MAIN RENDER =================
         function render() {
@@ -1302,7 +1529,9 @@
             const area = document.getElementById("mainContentArea");
             if (!area) return;
             document.querySelectorAll(".nav-item[data-route]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-route") === activeRoute));
+            if (activeRoute === "chat") markChatAsRead();
             renderChatDock();
+            renderNotificationBell();
             const today = new Date().toISOString().slice(0, 10);
 
             if (activeRoute === "dashboard") {
@@ -1612,7 +1841,10 @@
                                     </div>
                                     <div class="text-[#5e6e65] mt-0.5">${escapeHtml(p.email)}</div>
                                 </div>
-                                ${p.role !== "admin" ? `<button type="button" class="btn btn-sm" onclick="toggleAccountApproval('${p.id}', ${Boolean(p.approved)})">${p.approved ? "Khóa quyền" : "Cấp phép"}</button>` : ""}
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" class="btn btn-sm" onclick="editSaleFullName('${p.id}')">✏️ Đổi tên</button>
+                                    ${p.role !== "admin" ? `<button type="button" class="btn btn-sm" onclick="toggleAccountApproval('${p.id}', ${Boolean(p.approved)})">${p.approved ? "Khóa quyền" : "Cấp phép"}</button>` : ""}
+                                </div>
                             </div>`).join("")}
                     </div>`;
                 return;
@@ -1620,6 +1852,10 @@
 
             if (activeRoute === "settings") {
                 document.getElementById("headerPageTitle").textContent = "Cài đặt & Chỉnh sửa giao diện";
+                if (!isAdminAccount()) {
+                    area.innerHTML = `<div class="card p-5 text-xs">Chỉ Admin mới có quyền truy cập và thay đổi cài đặt chung của hệ thống CRM.</div>`;
+                    return;
+                }
                 const app = getEffectiveAppearance();
                 area.innerHTML = `
                     <div class="card p-5 space-y-4 text-xs">
