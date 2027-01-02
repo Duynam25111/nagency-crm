@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NAgency CRM — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm (Online Supabase)</title>
+    <title>NAgency CRM v5.1 — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm (Online Supabase)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -474,7 +474,7 @@
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
         const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const DEFAULT_SUPABASE_ANON_KEY = ""; // Dán anon / publishable key (hoặc inject qua build step)
+        const DEFAULT_SUPABASE_ANON_KEY =  "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
         const CONSENT_FORMS = {
             form1: { key: "form1", label: "Consent Form 1 (Health / ACA)", url: "https://form.jotform.com/243057179031150" },
@@ -1533,7 +1533,7 @@
             if (isAdminAccount()) return;
             const normalized = String(statusVal || "").toLowerCase();
             if (!normalized || normalized === "draft" || normalized === "nhap" || normalized === "nháp") return;
-            const adminProfiles = (allProfiles || []).filter((p) => String(p.role || "").toLowerCase() === "admin");
+            const adminProfiles = (profiles || []).filter((p) => String(p.role || "").toLowerCase() === "admin");
             const adminId = adminProfiles[0]?.id || null;
             const saleName = meProfile?.full_name || meProfile?.email || "Sale";
             const existingTask = tasks.find((t) =>
@@ -1573,6 +1573,14 @@
                 }
             }
         }
+        async function saveCustomerWithFallback(actionFn, payload) {
+            let res = await actionFn(payload);
+            if (res.error && /care_progress|schema cache|column/i.test(res.error.message || "")) {
+                const { care_progress, ...safePayload } = payload;
+                res = await actionFn(safePayload);
+            }
+            return res;
+        }
         async function saveQuickCustomer() {
             const lob = document.getElementById("qcPurpose")?.value || "healthcare";
             const pkgVal = 0;
@@ -1598,21 +1606,21 @@
             };
             if (!payload.name) { showToast("Vui lòng nhập họ tên khách hàng."); return; }
             if (_editingCustomerId) {
-                const { data, error } = await sb.from("customers").update(payload).eq("id", _editingCustomerId).select().single();
+                const { data, error } = await saveCustomerWithFallback((p) => sb.from("customers").update(p).eq("id", _editingCustomerId).select().single(), payload);
                 if (error) { showToast("Lỗi cập nhật: " + error.message); return; }
                 const idx = customers.findIndex((c) => c.id === _editingCustomerId);
                 if (idx !== -1) customers[idx] = { ...data, line_of_business: lob, package_value_usd: pkgVal };
-                saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
+                saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal, care_progress: careVal });
                 syncCustomerToCases(data, lob, pkgVal, statusVal);
                 await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
                 closeQuickCustomerForm(); render();
                 showToast(`Đã cập nhật ${data.name} & đồng bộ task duyệt hồ sơ.`);
                 return;
             }
-            const { data, error } = await sb.from("customers").insert({ ...payload, owner_id: ownerId }).select().single();
+            const { data, error } = await saveCustomerWithFallback((p) => sb.from("customers").insert(p).select().single(), { ...payload, owner_id: ownerId });
             if (error) { showToast("Lỗi thêm khách: " + error.message); return; }
             customers.unshift({ ...data, line_of_business: lob, package_value_usd: pkgVal });
-            saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
+            saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal, care_progress: careVal });
             syncCustomerToCases(data, lob, pkgVal, statusVal);
             await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
             closeQuickCustomerForm(); render();
