@@ -86,6 +86,20 @@
         .floating-note-card { position: fixed; z-index: 55; width: 290px; max-width: calc(100vw - 24px); cursor: default; box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18); }
         .floating-note-drag { cursor: grab; user-select: none; }
         .floating-note-drag:active { cursor: grabbing; }
+        /* === GLOBAL FLOATING STICKY NOTE (FIXED, DRAGGABLE, COLLAPSIBLE) === */
+        #globalStickyNote { position: fixed; right: 20px; bottom: 78px; width: 290px; max-width: calc(100vw - 24px); z-index: 65; border-radius: 14px; background: #fef08a; border: 1px solid #eab308; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2); overflow: hidden; font-family: var(--font-crm); }
+        #globalStickyNote.collapsed #globalStickyBody { display: none; }
+        #globalStickyNote.collapsed { width: 210px; }
+        #globalStickyHeader { cursor: grab; user-select: none; background: rgba(234, 179, 8, 0.28); padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(161, 98, 7, 0.18); }
+        #globalStickyHeader:active { cursor: grabbing; }
+        #globalStickyText { width: 100%; min-height: 120px; max-height: 300px; resize: vertical; border: none; outline: none; background: transparent; padding: 9px 10px; font-size: 12px; color: #1b2a22; line-height: 1.45; }
+        /* === CASES PIPELINE === */
+        .case-funnel-step { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; cursor: pointer; transition: all 0.15s ease; text-align: left; }
+        .case-funnel-step:hover { border-color: var(--primary); transform: translateY(-1px); }
+        .case-funnel-step.active { border-color: var(--primary); background: #ecfdf5; box-shadow: 0 0 0 2px rgba(20,56,41,0.12); }
+        .case-lob-tab { padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid #d6d9d7; background: #ffffff; color: #334155; cursor: pointer; }
+        .case-lob-tab.active { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+
     </style>
 </head>
 <body>
@@ -181,6 +195,7 @@
                     <nav class="space-y-1">
                         <button type="button" data-route="dashboard" onclick="navigateTo('dashboard')" class="nav-item active"><span>🏠</span><span class="nav-label">Trang chủ</span></button>
                         <button type="button" data-route="customers" onclick="navigateTo('customers')" class="nav-item"><span>👥</span><span class="nav-label">Khách hàng</span></button>
+                        <button type="button" data-route="cases" onclick="navigateTo('cases')" class="nav-item"><span>📈</span><span class="nav-label">Hồ sơ &amp; Case</span></button>
                         <button type="button" data-route="illustration" onclick="openIllustrationLink()" class="nav-item" title="Mở https://summary.5waysinsurance.com/"><span>📊</span><span class="nav-label">Bảng minh họa ↗</span></button>
                         <button type="button" data-route="tasks" onclick="navigateTo('tasks')" class="nav-item"><span>✅</span><span class="nav-label">Task việc</span></button>
                         <button type="button" data-route="notes" onclick="navigateTo('notes')" class="nav-item"><span>🗒️</span><span class="nav-label">Ghi chú</span></button>
@@ -225,6 +240,20 @@
                     </div>
                 </header>
                 <main id="mainContentArea" class="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-5 pb-24"></main>
+            </div>
+        </div>
+
+                <!-- GLOBAL FLOATING STICKY NOTE -->
+        <div id="globalStickyNote">
+            <div id="globalStickyHeader">
+                <span class="text-xs font-extrabold text-[#713f12] flex items-center gap-1">📌 Ghi chú nhanh</span>
+                <div class="flex items-center gap-1">
+                    <span id="globalStickySaved" class="text-[10px] text-[#854d0e] font-semibold"></span>
+                    <button type="button" onclick="toggleGlobalSticky()" id="globalStickyToggleBtn" class="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[11px] font-bold text-[#713f12] cursor-pointer" title="Thu gọn / Mở rộng">—</button>
+                </div>
+            </div>
+            <div id="globalStickyBody">
+                <textarea id="globalStickyText" placeholder="Ghi nhanh số điện thoại, việc cần gọi lại, nhắc lịch... (Tự lưu & bám theo mọi trang)" oninput="saveGlobalSticky()"></textarea>
             </div>
         </div>
 
@@ -433,7 +462,7 @@
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
         const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const DEFAULT_SUPABASE_ANON_KEY =  "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
+        const DEFAULT_SUPABASE_ANON_KEY = ""; // Dán anon / publishable key (hoặc inject qua build step)
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
         const CONSENT_FORMS = {
             form1: { key: "form1", label: "Consent Form 1 (Health / ACA)", url: "https://form.jotform.com/243057179031150" },
@@ -1418,53 +1447,34 @@
             showToast(`Đã chọn tệp: ${file.name}`);
         }
         function clearChatAttachment(source = "dock") { _chatPendingFile[source] = null; renderChatDock(); if (activeRoute === "chat") render(); }
-        aasync function uploadChatAttachment(file) {
-  if (!file || !meProfile?.id) return null;
-
-  const dotIdx = file.name.lastIndexOf(".");
-  const rawBase = dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name;
-  const rawExt = dotIdx > 0 ? file.name.slice(dotIdx).toLowerCase() : "";
-
-  const safeBase = rawBase
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9_-]/g, "_")
-    .replace(/_+/g, "_")
-    .slice(0, 60) || "file";
-  const safeExt = rawExt.replace(/[^a-z0-9.]/g, "").slice(0, 10);
-
-  const path = `${meProfile.id}/${Date.now()}_${safeBase}${safeExt}`;
-  const contentType = file.type || "application/octet-stream";
-
-  const { error } = await sb.storage
-    .from("chat-attachments")
-    .upload(path, file, {
-      contentType,
-      cacheControl: "3600",
-      upsert: false,
-    });
-
-  if (error) {
-    console.error("Storage upload error:", error);
-    showToast("Lỗi upload Storage: " + error.message);
-    return null;
-  }
-
-  const { data, error: signErr } = await sb.storage
-    .from("chat-attachments")
-    .createSignedUrl(path, 60 * 60 * 24 * 7);
-
-  if (signErr) {
-    console.error("Signed URL error:", signErr);
-  }
-
-  return {
-    name: file.name,
-    path,
-    url: data?.signedUrl || "",
-    isImage: contentType.startsWith("image/"),
-  };
-}
+        async function uploadChatAttachment(file) {
+            if (!file || !meProfile?.id) return null;
+            const dotIdx = file.name.lastIndexOf(".");
+            const rawBase = dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name;
+            const rawExt = dotIdx > 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+            const safeBase = rawBase
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-zA-Z0-9_-]/g, "_")
+                .replace(/_+/g, "_")
+                .slice(0, 60) || "file";
+            const safeExt = rawExt.replace(/[^a-z0-9.]/g, "").slice(0, 10);
+            const path = `${meProfile.id}/${Date.now()}_${safeBase}${safeExt}`;
+            const contentType = file.type || "application/octet-stream";
+            const { error } = await sb.storage.from("chat-attachments").upload(path, file, {
+                contentType,
+                cacheControl: "3600",
+                upsert: false
+            });
+            if (error) {
+                console.error("Storage upload error:", error);
+                showToast("Lỗi upload Storage: " + error.message);
+                return null;
+            }
+            const { data, error: signErr } = await sb.storage.from("chat-attachments").createSignedUrl(path, 60 * 60 * 24 * 7);
+            if (signErr) console.error("Signed URL error:", signErr);
+            return { name: file.name, path, url: data?.signedUrl || "", isImage: contentType.startsWith("image/") };
+        }
         function renderChatBubble(m, isCompact = false) {
             const mine = m.sender_id === meProfile?.id;
             const senderName = getProfileNameById(m.sender_id);
@@ -1525,6 +1535,7 @@
             const file = source === "drawer" ? _chatPendingFile.dock : _chatPendingFile.page;
             if (!text && !file) return;
             const attachment = file ? await uploadChatAttachment(file) : null;
+            if (file && !attachment) return; // Chặn insert bong bóng trống khi upload lỗi/400
             const isPrivate = _chatTargetId !== "ALL";
             const { error } = await sb.from("chats").insert({
                 sender_id: meProfile.id,
@@ -2420,6 +2431,7 @@
                 return;
             }
 
+            if (activeRoute === "cases") { renderCasesPage(area); return; }
             if (activeRoute === "customers") {
                 document.getElementById("headerPageTitle").textContent = "Danh sách khách hàng";
                 const statesList = Array.from(new Set(customers.map((c) => (c.state || "").trim().toUpperCase()).filter(Boolean))).sort();
@@ -2787,7 +2799,341 @@
                 </div>`;
         }
 
+        
+        // ================= GLOBAL FLOATING STICKY NOTE =================
+        const GLOBAL_STICKY_KEY = "nagency_global_sticky_v1";
+        function loadGlobalSticky() {
+            const box = document.getElementById("globalStickyNote");
+            const txt = document.getElementById("globalStickyText");
+            const btn = document.getElementById("globalStickyToggleBtn");
+            if (!box || !txt) return;
+            try {
+                const raw = localStorage.getItem(GLOBAL_STICKY_KEY);
+                const data = raw ? JSON.parse(raw) : {};
+                txt.value = data.text || "";
+                if (data.collapsed) {
+                    box.classList.add("collapsed");
+                    if (btn) btn.textContent = "+";
+                }
+                if (typeof data.left === "number" && typeof data.top === "number") {
+                    box.style.left = Math.max(8, Math.min(window.innerWidth - 220, data.left)) + "px";
+                    box.style.top = Math.max(40, Math.min(window.innerHeight - 60, data.top)) + "px";
+                    box.style.right = "auto";
+                    box.style.bottom = "auto";
+                }
+            } catch (_) {}
+        }
+        function saveGlobalSticky() {
+            const box = document.getElementById("globalStickyNote");
+            const txt = document.getElementById("globalStickyText");
+            const saved = document.getElementById("globalStickySaved");
+            if (!box || !txt) return;
+            const prev = (() => { try { return JSON.parse(localStorage.getItem(GLOBAL_STICKY_KEY) || "{}"); } catch (_) { return {}; } })();
+            const next = {
+                ...prev,
+                text: txt.value,
+                collapsed: box.classList.contains("collapsed")
+            };
+            try { localStorage.setItem(GLOBAL_STICKY_KEY, JSON.stringify(next)); } catch (_) {}
+            if (saved) { saved.textContent = "Đã lưu"; setTimeout(() => { if (saved.textContent === "Đã lưu") saved.textContent = ""; }, 1200); }
+        }
+        function toggleGlobalSticky() {
+            const box = document.getElementById("globalStickyNote");
+            const btn = document.getElementById("globalStickyToggleBtn");
+            if (!box) return;
+            const isCol = box.classList.toggle("collapsed");
+            if (btn) btn.textContent = isCol ? "+" : "—";
+            saveGlobalSticky();
+        }
+        (function initGlobalStickyDrag() {
+            let dragging = false, offX = 0, offY = 0;
+            document.addEventListener("mousedown", (e) => {
+                const hdr = e.target.closest("#globalStickyHeader");
+                if (!hdr || e.target.closest("button")) return;
+                const box = document.getElementById("globalStickyNote");
+                if (!box) return;
+                const rect = box.getBoundingClientRect();
+                dragging = true;
+                offX = e.clientX - rect.left;
+                offY = e.clientY - rect.top;
+            });
+            document.addEventListener("mousemove", (e) => {
+                if (!dragging) return;
+                const box = document.getElementById("globalStickyNote");
+                if (!box) return;
+                const left = Math.max(8, Math.min(window.innerWidth - box.offsetWidth - 8, e.clientX - offX));
+                const top = Math.max(40, Math.min(window.innerHeight - box.offsetHeight - 8, e.clientY - offY));
+                box.style.left = left + "px";
+                box.style.top = top + "px";
+                box.style.right = "auto";
+                box.style.bottom = "auto";
+            });
+            document.addEventListener("mouseup", () => {
+                if (!dragging) return;
+                dragging = false;
+                const box = document.getElementById("globalStickyNote");
+                if (!box) return;
+                const rect = box.getBoundingClientRect();
+                const prev = (() => { try { return JSON.parse(localStorage.getItem(GLOBAL_STICKY_KEY) || "{}"); } catch (_) { return {}; } })();
+                try { localStorage.setItem(GLOBAL_STICKY_KEY, JSON.stringify({ ...prev, left: rect.left, top: rect.top })); } catch (_) {}
+            });
+        })();
+
+        // ================= CASE SUBMIT / CASE ISSUED · USD (3 MẢNG) =================
+        const CASE_LOB_META = {
+            all: { label: "Tất cả mảng", badge: "bg-slate-100 text-slate-800" },
+            healthcare: { label: "Healthcare", badge: "bg-sky-100 text-sky-800" },
+            property_auto: { label: "Nhà & Xe", badge: "bg-amber-100 text-amber-800" },
+            life: { label: "Life Insurance", badge: "bg-emerald-100 text-emerald-800" }
+        };
+        const CASE_STAGES = [
+            { key: "draft", label: "Nháp", step: 1 },
+            { key: "pending_admin", label: "Chờ Admin duyệt", step: 2 },
+            { key: "submitted", label: "Đã Submit", step: 3 },
+            { key: "approved", label: "Hãng Approved", step: 4 },
+            { key: "issued", label: "Đã Issued", step: 5 }
+        ];
+        const CASE_OUTCOMES = [
+            { key: "denied", label: "Hãng Denied" },
+            { key: "unsigned", label: "Khách không ký" },
+            { key: "unpaid", label: "Khách không đóng premium" },
+            { key: "cancelled", label: "Đã Cancel" }
+        ];
+        let _cases = [];
+        let _caseLobFilter = "life";
+        let _caseStageFilter = "";
+        let _caseSearch = "";
+        let _editingCaseId = null;
+
+        function getCasesStorageKey() { return `nagency_cases_v1_${meProfile?.id || "anon"}`; }
+        function loadCasesLocal() {
+            try {
+                const raw = localStorage.getItem(getCasesStorageKey());
+                _cases = raw ? JSON.parse(raw) : [];
+            } catch (_) { _cases = []; }
+        }
+        function saveCasesLocal() {
+            try { localStorage.setItem(getCasesStorageKey(), JSON.stringify(_cases)); } catch (_) {}
+        }
+        function fmtUsd(val) {
+            return "$" + Number(val || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function openCaseFormModal(caseId = null) {
+            _editingCaseId = caseId;
+            const c = caseId ? _cases.find((x) => String(x.id) === String(caseId)) : null;
+            const custOptions = customers.map((cu) => `<option value="${escapeHtml(String(cu.id))}" ${c && String(c.customer_id) === String(cu.id) ? "selected" : ""}>${escapeHtml(cu.name)}${cu.state ? ` (${escapeHtml(cu.state)})` : ""}</option>`).join("");
+            const modal = document.createElement("div");
+            modal.id = "caseFormModal";
+            modal.className = "modal-backdrop open";
+            modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+            modal.innerHTML = `
+                <div class="card w-full max-w-lg p-6 space-y-4 text-xs">
+                    <div class="flex items-center justify-between border-b pb-3">
+                        <h3 class="text-base font-extrabold text-[#143829]">${c ? "✏️ Sửa hồ sơ Case" : "➕ Thêm hồ sơ Case mới"}</h3>
+                        <button type="button" class="btn btn-sm" onclick="document.getElementById('caseFormModal')?.remove()">✕</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block font-bold mb-1">Khách hàng</label>
+                            <input id="cfCustomerName" type="text" class="field-input" placeholder="Nhập tên khách hàng" value="${escapeHtml(c?.customer_name || "")}" list="cfCustomerList" />
+                            <datalist id="cfCustomerList">${customers.map((cu) => `<option value="${escapeHtml(cu.name)}"></option>`).join("")}</datalist>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Mã hồ sơ</label>
+                            <input id="cfCode" type="text" class="field-input" placeholder="VD: HS-0101" value="${escapeHtml(c?.case_code || `HS-${String(Math.floor(100 + Math.random()*900))}`)}" />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Mảng bảo hiểm</label>
+                            <select id="cfLob" class="field-select">
+                                <option value="healthcare" ${(c?.line_of_business || _caseLobFilter)==="healthcare"?"selected":""}>Healthcare</option>
+                                <option value="property_auto" ${(c?.line_of_business || _caseLobFilter)==="property_auto"?"selected":""}>Nhà &amp; Xe</option>
+                                <option value="life" ${(c?.line_of_business || _caseLobFilter)==="life"?"selected":""}>Life Insurance</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Trạng thái phễu</label>
+                            <select id="cfStage" class="field-select">
+                                ${CASE_STAGES.map((s) => `<option value="${s.key}" ${(c?.stage||"draft")===s.key?"selected":""}>${s.step}. ${s.label}</option>`).join("")}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Kết quả khác (nếu có)</label>
+                            <select id="cfOutcome" class="field-select">
+                                <option value="none" ${(c?.outcome||"none")==="none"?"selected":""}>Bình thường</option>
+                                ${CASE_OUTCOMES.map((o) => `<option value="${o.key}" ${c?.outcome===o.key?"selected":""}>${o.label}</option>`).join("")}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Case Submit (USD)</label>
+                            <input id="cfSubmitUsd" type="number" step="0.01" class="field-input" value="${Number(c?.case_submit_usd || 0)}" />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Case Issued (USD)</label>
+                            <input id="cfIssuedUsd" type="number" step="0.01" class="field-input" value="${Number(c?.case_issued_usd || 0)}" />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">Số tháng tham gia</label>
+                            <input id="cfMonths" type="number" min="0" class="field-input" value="${Number(c?.months_active || 0)}" />
+                        </div>
+                        <div class="flex items-end pb-1">
+                            <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
+                                <input id="cfPaid24" type="checkbox" ${c?.paid_24m ? "checked" : ""} /> Đóng đủ 24 tháng
+                            </label>
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t">
+                        <button type="button" class="btn btn-sm" onclick="document.getElementById('caseFormModal')?.remove()">Hủy</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveCaseFromModal()">Lưu hồ sơ</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+        }
+        function saveCaseFromModal() {
+            const customer_name = (document.getElementById("cfCustomerName")?.value || "").trim();
+            if (!customer_name) { showToast("Vui lòng nhập tên khách hàng."); return; }
+            const rec = {
+                id: _editingCaseId || `case_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+                customer_name,
+                case_code: (document.getElementById("cfCode")?.value || "").trim() || "HS-NEW",
+                line_of_business: document.getElementById("cfLob")?.value || "life",
+                stage: document.getElementById("cfStage")?.value || "draft",
+                outcome: document.getElementById("cfOutcome")?.value || "none",
+                case_submit_usd: Number(document.getElementById("cfSubmitUsd")?.value || 0),
+                case_issued_usd: Number(document.getElementById("cfIssuedUsd")?.value || 0),
+                months_active: Number(document.getElementById("cfMonths")?.value || 0),
+                paid_24m: Boolean(document.getElementById("cfPaid24")?.checked),
+                owner_name: meProfile?.full_name || meProfile?.email || "NAgency",
+                updated_at: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })
+            };
+            if (_editingCaseId) {
+                const idx = _cases.findIndex((x) => String(x.id) === String(_editingCaseId));
+                if (idx !== -1) _cases[idx] = rec;
+            } else {
+                _cases.unshift(rec);
+            }
+            saveCasesLocal();
+            document.getElementById("caseFormModal")?.remove();
+            _editingCaseId = null;
+            render();
+            showToast("Đã lưu hồ sơ Case.");
+        }
+        function deleteCaseItem(id) {
+            _cases = _cases.filter((x) => String(x.id) !== String(id));
+            saveCasesLocal();
+            render();
+            showToast("Đã xóa hồ sơ Case.");
+        }
+        function renderCasesPage(area) {
+            document.getElementById("headerPageTitle").textContent = "Case Submit / Case Issued · USD";
+            loadCasesLocal();
+            const lobFiltered = _caseLobFilter === "all" ? _cases : _cases.filter((c) => c.line_of_business === _caseLobFilter);
+            const totalSubmit = lobFiltered.reduce((s, c) => s + Math.max(Number(c.case_submit_usd || 0), Number(c.case_issued_usd || 0)), 0);
+            const issuedList = lobFiltered.filter((c) => c.stage === "issued");
+            const totalIssued = issuedList.reduce((s, c) => s + Number(c.case_issued_usd || 0), 0);
+            const stageCounts = {};
+            CASE_STAGES.forEach((st) => stageCounts[st.key] = lobFiltered.filter((c) => c.outcome === "none" && c.stage === st.key).length);
+            const outcomeCounts = {};
+            CASE_OUTCOMES.forEach((o) => outcomeCounts[o.key] = lobFiltered.filter((c) => c.outcome === o.key).length);
+            const submittedOrMore = lobFiltered.filter((c) => ["submitted", "approved", "issued"].includes(c.stage)).length;
+            const approvedOrMore = lobFiltered.filter((c) => ["approved", "issued"].includes(c.stage)).length;
+            const denom = Math.max(1, lobFiltered.length);
+            const submitDenom = Math.max(1, submittedOrMore);
+            const pct = (n, d) => Math.round((n / Math.max(1, d)) * 100) + "%";
+            const paid24Count = issuedList.filter((c) => c.paid_24m).length;
+            const cancelledCount = lobFiltered.filter((c) => c.outcome === "cancelled").length;
+
+            const q = _caseSearch.trim().toLowerCase();
+            const tableRows = lobFiltered.filter((c) => {
+                if (_caseStageFilter) {
+                    if (CASE_OUTCOMES.some((o) => o.key === _caseStageFilter)) { if (c.outcome !== _caseStageFilter) return false; }
+                    else if (c.stage !== _caseStageFilter || c.outcome !== "none") return false;
+                }
+                if (q && !`${c.customer_name} ${c.case_code} ${c.owner_name}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            area.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${Object.entries(CASE_LOB_META).map(([k, m]) => `
+                            <button type="button" class="case-lob-tab ${_caseLobFilter===k?"active":""}" onclick="_caseLobFilter='${k}';_caseStageFilter='';render();">${m.label}</button>
+                        `).join("")}
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="openCaseFormModal()">+ Thêm hồ sơ ${CASE_LOB_META[_caseLobFilter].label}</button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="card p-5 bg-gradient-to-br from-emerald-50/60 to-white">
+                        <div class="text-xs font-bold text-[#5e6e65]">Case Submit (USD) · ${CASE_LOB_META[_caseLobFilter].label}</div>
+                        <div class="text-3xl font-extrabold text-[#143829] mt-1">${fmtUsd(totalSubmit)}</div>
+                        <div class="text-[11px] text-[#5e6e65] mt-1">${lobFiltered.length} hồ sơ đủ điều kiện</div>
+                    </div>
+                    <div class="card p-5 bg-gradient-to-br from-sky-50/60 to-white">
+                        <div class="text-xs font-bold text-[#5e6e65]">Case Issued (USD) · ${CASE_LOB_META[_caseLobFilter].label}</div>
+                        <div class="text-3xl font-extrabold text-[#0c4a6e] mt-1">${fmtUsd(totalIssued)}</div>
+                        <div class="text-[11px] text-[#5e6e65] mt-1">${issuedList.length} hồ sơ đã Issued</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+                    ${CASE_STAGES.map((st) => `
+                        <button type="button" class="case-funnel-step ${_caseStageFilter===st.key?"active":""}" onclick="_caseStageFilter=(_caseStageFilter==='${st.key}'?'':'${st.key}');render();">
+                            <div class="text-[11px] font-bold text-[#5e6e65]">${st.step}. ${st.label}</div>
+                            <div class="text-2xl font-extrabold text-[#143829] mt-1">${stageCounts[st.key]}</div>
+                            <div class="text-[10px] text-[#5e6e65]">${pct(stageCounts[st.key], denom)} · ${stageCounts[st.key]}/${lobFiltered.length}</div>
+                        </button>`).join("")}
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    ${CASE_OUTCOMES.map((o) => `
+                        <button type="button" class="case-funnel-step ${_caseStageFilter===o.key?"active":""}" onclick="_caseStageFilter=(_caseStageFilter==='${o.key}'?'':'${o.key}');render();">
+                            <div class="text-[11px] font-bold text-[#7c2d12]">${o.label}</div>
+                            <div class="text-xl font-extrabold text-[#7c2d12] mt-0.5">${outcomeCounts[o.key]}</div>
+                        </button>`).join("")}
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div class="card p-3.5"><div class="text-[11px] text-[#5e6e65] font-bold">Gửi duyệt → Submit</div><div class="text-xl font-extrabold text-[#143829]">${pct(submittedOrMore, denom)}</div></div>
+                    <div class="card p-3.5"><div class="text-[11px] text-[#5e6e65] font-bold">Submit → Approved</div><div class="text-xl font-extrabold text-[#143829]">${pct(approvedOrMore, submitDenom)}</div></div>
+                    <div class="card p-3.5"><div class="text-[11px] text-[#5e6e65] font-bold">Submit → Issued</div><div class="text-xl font-extrabold text-[#143829]">${pct(issuedList.length, submitDenom)}</div></div>
+                    <div class="card p-3.5"><div class="text-[11px] text-[#5e6e65] font-bold">Đóng đủ 24T / Cancel</div><div class="text-xl font-extrabold text-[#143829]">${paid24Count} <span class="text-sm text-red-600">/ ${cancelledCount}</span></div></div>
+                </div>
+
+                <div class="card p-4 space-y-3 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-extrabold text-sm text-[#143829]">Danh sách hồ sơ ${CASE_LOB_META[_caseLobFilter].label} (${tableRows.length})</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" class="field-input py-1.5 max-w-[220px]" placeholder="Tìm khách, mã HS..." value="${escapeHtml(_caseSearch)}" oninput="_caseSearch=this.value;render();" />
+                            ${_caseStageFilter ? `<button type="button" class="btn btn-sm" onclick="_caseStageFilter='';render();">Xóa lọc trạng thái</button>` : ""}
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead><tr class="border-b bg-[#faf9f5]"><th class="py-2.5 px-3">Khách / Hồ sơ</th><th class="py-2.5 px-3">Mảng</th><th class="py-2.5 px-3">Trạng thái</th><th class="py-2.5 px-3">Case (USD)</th><th class="py-2.5 px-3">Tham gia</th><th class="py-2.5 px-3 text-right">Thao tác</th></tr></thead>
+                            <tbody>
+                                ${tableRows.map((c) => {
+                                    const stLabel = CASE_STAGES.find((s) => s.key === c.stage)?.label || c.stage;
+                                    const outLabel = c.outcome !== "none" ? (CASE_OUTCOMES.find((o) => o.key === c.outcome)?.label || c.outcome) : "";
+                                    return `<tr class="border-b">
+                                        <td class="py-2.5 px-3"><div class="font-bold text-[#143829]">${escapeHtml(c.customer_name)}</div><div class="text-[10px] text-[#5e6e65]">${escapeHtml(c.case_code)} · ${escapeHtml(c.owner_name || "")}</div></td>
+                                        <td class="py-2.5 px-3"><span class="badge ${CASE_LOB_META[c.line_of_business]?.badge || "bg-slate-100"}">${CASE_LOB_META[c.line_of_business]?.label || c.line_of_business}</span></td>
+                                        <td class="py-2.5 px-3"><span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(outLabel || stLabel)}</span></td>
+                                        <td class="py-2.5 px-3 font-bold">${c.stage === "issued" ? fmtUsd(c.case_issued_usd) : fmtUsd(c.case_submit_usd)}<div class="text-[10px] text-[#5e6e65] font-normal">${c.stage === "issued" ? "Issued" : "Submit"}</div></td>
+                                        <td class="py-2.5 px-3">${c.months_active ? `${c.months_active} tháng` : "—"}${c.paid_24m ? `<div class="text-[10px] text-emerald-700 font-bold">Đủ 24T</div>` : ""}</td>
+                                        <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                                            <button type="button" class="btn btn-sm" onclick="openCaseFormModal('${c.id}')">Sửa</button>
+                                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteCaseItem('${c.id}')">Xóa</button>
+                                        </td>
+                                    </tr>`;
+                                }).join("") || `<tr><td colspan="6" class="py-6 text-center text-[#5e6e65]">Chưa có hồ sơ nào trong mảng này. Bấm "+ Thêm hồ sơ" để tạo mới.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`;
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
+            loadGlobalSticky();
             if (initSupabaseClient()) bootstrapSession();
         });
     </script>
