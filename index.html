@@ -229,7 +229,10 @@
                             <div id="notifDropdownPanel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 max-h-[420px] overflow-y-auto card p-3 z-50 shadow-xl space-y-2 text-xs">
                                 <div class="flex items-center justify-between border-b pb-2">
                                     <div class="font-extrabold text-[#143829]">🔔 Thông báo hoạt động</div>
-                                    <button type="button" onclick="markAllNotificationsRead()" class="text-[11px] font-bold text-[#0284c7] hover:underline cursor-pointer">Đánh dấu đã đọc</button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="markAllNotificationsRead()" class="text-[11px] font-bold text-[#0284c7] hover:underline cursor-pointer">Đánh dấu đã đọc</button>
+                                        <button type="button" onclick="clearAllReadNotifications()" class="text-[11px] font-bold text-red-600 hover:underline cursor-pointer">Xóa đã đọc</button>
+                                    </div>
                                 </div>
                                 <div id="notifListBody" class="space-y-1.5"></div>
                             </div>
@@ -471,7 +474,7 @@
         const CFG_URL_KEY = "nagency_sb_url";
         const CFG_KEY_KEY = "nagency_sb_key";
         const DEFAULT_SUPABASE_URL = "https://uarxrkanmsunqdubtpsv.supabase.co";
-        const DEFAULT_SUPABASE_ANON_KEY =  "sb_publishable_t-_9eHn8pdRmKOLti34glg_EVPRTXXD";
+        const DEFAULT_SUPABASE_ANON_KEY = ""; // Dán anon / publishable key (hoặc inject qua build step)
         const ILLUSTRATION_PORTAL_URL = "https://summary.5waysinsurance.com/";
         const CONSENT_FORMS = {
             form1: { key: "form1", label: "Consent Form 1 (Health / ACA)", url: "https://form.jotform.com/243057179031150" },
@@ -1475,17 +1478,36 @@
             showToast(`Đã cập nhật trạng thái hồ sơ "${nextStatus.toUpperCase()}" & đồng bộ Case/Task.`);
         }
 
+        function populateQcDropdowns(selectedCare, selectedPurpose) {
+            const careSel = document.getElementById("qcCareProgress");
+            if (careSel) {
+                careSel.innerHTML = CARE_PROGRESS_OPTIONS.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+                if (selectedCare) careSel.value = selectedCare;
+            }
+            const purpSel = document.getElementById("qcPurpose");
+            if (purpSel) {
+                const purposeOpts = [
+                    { value: "healthcare", label: "Healthcare" },
+                    { value: "property_auto", label: "Nhà & Xe" },
+                    { value: "life", label: "Life Insurance" }
+                ];
+                purpSel.innerHTML = purposeOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+                if (selectedPurpose) {
+                    const low = String(selectedPurpose).toLowerCase();
+                    if (low.includes("life")) purpSel.value = "life";
+                    else if (low.includes("nhà") || low.includes("property")) purpSel.value = "property_auto";
+                    else purpSel.value = "healthcare";
+                }
+            }
+            const ownerEl = document.getElementById("qcOwnerDisplay");
+            if (ownerEl) ownerEl.value = meProfile?.full_name || meProfile?.email || "";
+        }
         function openQuickCustomerForm() {
             _editingCustomerId = null; _formRelatedCustomerIds = [];
             document.getElementById("quickCustomerBox")?.classList.remove("hidden");
             document.getElementById("qcFormTitle").textContent = "Thêm khách hàng mới";
-            ["qcName", "qcPhone", "qcEmail", "qcState", "qcDob", "qcSsn4", "qcAddress", "qcPurpose", "qcNote"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
-            document.getElementById("qcPriority").value = "normal";
-            document.getElementById("qcNextStep").value = new Date().toISOString().slice(0, 10);
-            document.getElementById("qcLob").value = "healthcare";
-            document.getElementById("qcPackageValue").value = "";
-            updateQcApprovalOptions("healthcare", "apply");
-            renderFormRelatedTagsUI();
+            ["qcName", "qcPhone", "qcEmail", "qcState", "qcDob", "qcSsn4", "qcAddress", "qcNote"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+            populateQcDropdowns(CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", "healthcare");
             document.getElementById("qcName")?.focus();
         }
         function openEditCustomerForm(id) {
@@ -1502,18 +1524,38 @@
             document.getElementById("qcDob").value = c.dob || "";
             document.getElementById("qcSsn4").value = c.ssn_last4 || "";
             document.getElementById("qcAddress").value = c.address || "";
-            document.getElementById("qcPurpose").value = c.purpose || "";
-            document.getElementById("qcPriority").value = c.priority || "normal";
-            document.getElementById("qcNextStep").value = c.next_step_date || "";
-            const lobVal = getCustLob(c);
-            document.getElementById("qcLob").value = lobVal;
-            document.getElementById("qcPackageValue").value = getCustPackageValue(c) || "";
-            updateQcApprovalOptions(lobVal, getCustStatusValue(c));
             document.getElementById("qcNote").value = c.note || "";
-            renderFormRelatedTagsUI();
+            populateQcDropdowns(c.care_progress || CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", c.purpose || getCustLob(c));
             document.getElementById("qcName")?.focus();
         }
         function closeQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.add("hidden"); }
+        async function autoCreateApprovalTaskForAdmin(customer, statusVal, noteText) {
+            if (isAdminAccount()) return;
+            const normalized = String(statusVal || "").toLowerCase();
+            if (!normalized || normalized === "draft" || normalized === "nhap" || normalized === "nháp") return;
+            const adminProfiles = (allProfiles || []).filter((p) => String(p.role || "").toLowerCase() === "admin");
+            const adminId = adminProfiles[0]?.id || null;
+            const saleName = meProfile?.full_name || meProfile?.email || "Sale";
+            const existingTask = tasks.find((t) =>
+                !t.done &&
+                String(t.customer_id || "") === String(customer.id) &&
+                String(t.title || "").includes("Duyệt hồ sơ")
+            );
+            if (existingTask) return;
+            const taskPayload = {
+                title: `Duyệt hồ sơ: ${customer.name} (${customer.purpose || "Hồ sơ mới"})`,
+                description: `Sale tạo: ${saleName} | Tiến trình: ${customer.care_progress || "—"} | Ghi chú: ${noteText || customer.note || "—"}`,
+                customer_id: customer.id,
+                customer_email: customer.email || "",
+                assigned_to: adminId,
+                created_by: meProfile.id,
+                due_date: new Date().toISOString().slice(0, 10),
+                done: false,
+                status: "pending_review"
+            };
+            const { data: newTask } = await sb.from("tasks").insert(taskPayload).select().single();
+            if (newTask) tasks.unshift(newTask);
+        }
         async function syncBiDirectionalFamilyLinksCloud(selfId, relatedIds) {
             const targetSet = new Set((relatedIds || []).map(String).filter((x) => x !== String(selfId)));
             for (const other of customers) {
@@ -1532,11 +1574,12 @@
             }
         }
         async function saveQuickCustomer() {
-            const lob = document.getElementById("qcLob")?.value || "healthcare";
-            const pkgVal = Number(document.getElementById("qcPackageValue")?.value || 0);
-            const lobDefaultLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Health Care / ACA");
-            const defaultStatus = lob === "life" ? "submit" : "apply";
-            const statusVal = isAdminAccount() ? (document.getElementById("qcApproval")?.value || defaultStatus) : defaultStatus;
+            const lob = document.getElementById("qcPurpose")?.value || "healthcare";
+            const pkgVal = 0;
+            const lobDefaultLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+            const careVal = document.getElementById("qcCareProgress")?.value || "quan_tam";
+            const statusVal = "apply";
+            const ownerId = meProfile?.id;
             const payload = {
                 name: (document.getElementById("qcName")?.value || "").trim(),
                 cell_phone: (document.getElementById("qcPhone")?.value || "").trim(),
@@ -1545,9 +1588,9 @@
                 dob: (document.getElementById("qcDob")?.value || "").trim(),
                 ssn_last4: (document.getElementById("qcSsn4")?.value || "").replace(/\D/g, "").slice(-4),
                 address: (document.getElementById("qcAddress")?.value || "").trim(),
-                purpose: (document.getElementById("qcPurpose")?.value || "").trim() || lobDefaultLabel,
-                priority: document.getElementById("qcPriority")?.value || "normal",
-                next_step_date: (document.getElementById("qcNextStep")?.value || "").trim(),
+                purpose: lobDefaultLabel,
+                care_progress: careVal,
+                priority: "normal",
                 approval_status: statusVal,
                 note: (document.getElementById("qcNote")?.value || "").trim(),
                 related_customer_ids: [..._formRelatedCustomerIds],
@@ -1561,26 +1604,19 @@
                 if (idx !== -1) customers[idx] = { ...data, line_of_business: lob, package_value_usd: pkgVal };
                 saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
                 syncCustomerToCases(data, lob, pkgVal, statusVal);
-                const firstPol = { id: `pol_${data.id}_0`, lob, package_value_usd: pkgVal, status: statusVal, purpose: payload.purpose };
-                const existingPols = getCustPolicies(data);
-                if (existingPols.length) existingPols[0] = { ...existingPols[0], ...firstPol };
-                else existingPols.push(firstPol);
-                saveCustMeta(data.id, { policies: existingPols, line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
-                syncPolicyToCases(data, existingPols[0]);
-                await syncPolicyTaskForAdmin(data, existingPols[0]);
-                await syncBiDirectionalFamilyLinksCloud(data.id, data.related_customer_ids);
+                await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
                 closeQuickCustomerForm(); render();
-                showToast(`Đã cập nhật ${data.name} & tự động đồng bộ vào Hồ sơ & Case.`);
+                showToast(`Đã cập nhật ${data.name} & đồng bộ task duyệt hồ sơ.`);
                 return;
             }
-            const { data, error } = await sb.from("customers").insert({ ...payload, owner_id: meProfile.id }).select().single();
+            const { data, error } = await sb.from("customers").insert({ ...payload, owner_id: ownerId }).select().single();
             if (error) { showToast("Lỗi thêm khách: " + error.message); return; }
             customers.unshift({ ...data, line_of_business: lob, package_value_usd: pkgVal });
             saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
             syncCustomerToCases(data, lob, pkgVal, statusVal);
-            await syncBiDirectionalFamilyLinksCloud(data.id, data.related_customer_ids);
+            await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
             closeQuickCustomerForm(); render();
-            showToast(`Đã thêm ${data.name} & tự động đồng bộ vào Hồ sơ & Case.`);
+            showToast(`Đã thêm ${data.name}, gán phụ trách & tạo task duyệt cho Admin.`);
         }
         async function toggleCustomerPriority(id) {
             const c = customers.find((item) => item.id === id);
@@ -2047,17 +2083,37 @@
 
         // ================= NOTIFICATIONS (BELL) =================
         function getNotifStorageKey() { return `nagency_notif_read_${meProfile?.id || "anon"}`; }
+        function getDeletedNotifStorageKey() { return `nagency_notif_deleted_${meProfile?.id || "anon"}`; }
         function getChatSeenStorageKey() { return `nagency_chat_seen_${meProfile?.id || "anon"}`; }
+        let _deletedNotifIds = new Set();
         function loadLocalReadStates() {
             try {
                 const rawNotif = localStorage.getItem(getNotifStorageKey());
                 _readNotifIds = new Set(rawNotif ? JSON.parse(rawNotif) : []);
             } catch (_) { _readNotifIds = new Set(); }
+            try {
+                const rawDel = localStorage.getItem(getDeletedNotifStorageKey());
+                _deletedNotifIds = new Set(rawDel ? JSON.parse(rawDel) : []);
+            } catch (_) { _deletedNotifIds = new Set(); }
             _chatLastSeenAt = Number(localStorage.getItem(getChatSeenStorageKey()) || 0);
         }
         function buildNotificationsList() {
             const items = [];
             const todayIso = new Date().toISOString().slice(0, 10);
+            // 0. Approval results sent back to Sale
+            customers
+                .filter((c) => !isAdminAccount() && String(c.owner_id) === String(meProfile?.id) && c.approval_status && c.approval_status !== "draft")
+                .slice(0, 15)
+                .forEach((c) => {
+                    items.push({
+                        id: `approval_${c.id}_${c.approval_status}_${(c.updated_at || "").slice(0, 16)}`,
+                        icon: "📣",
+                        title: `Kết quả duyệt hồ sơ: ${c.name}`,
+                        desc: `Trạng thái: ${c.approval_status} · Phụ trách: ${meProfile?.full_name || "Bạn"}`,
+                        time: c.updated_at || c.created_at || "",
+                        action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); openCustomerDetailPage(c.id); }
+                    });
+                });
             // 1. Birthdays today
             getUpcomingBirthdays(0).forEach(({ customer: c, ageTurning }) => {
                 items.push({
@@ -2102,7 +2158,7 @@
                     action: () => { _notifPanelOpen = false; document.getElementById("notifDropdownPanel")?.classList.add("hidden"); navigateTo("tasks"); }
                 });
             });
-            return items;
+            return items.filter((n) => !_deletedNotifIds.has(n.id));
         }
         let _lastBuiltNotifs = [];
         function renderNotificationBell() {
@@ -2118,16 +2174,21 @@
             if (body) {
                 body.innerHTML = _lastBuiltNotifs.length ? _lastBuiltNotifs.map((n, idx) => {
                     const isRead = _readNotifIds.has(n.id);
-                    return `<button type="button" onclick="handleNotifClick(${idx})" class="w-full text-left rounded-xl p-2.5 border transition cursor-pointer ${isRead ? "bg-white border-[#e6e2d8] opacity-75" : "bg-sky-50/70 border-sky-200"} hover:bg-[#f3f5f4]">
+                    return `<div class="w-full rounded-xl p-2.5 border transition ${isRead ? "bg-white border-[#e6e2d8] opacity-80" : "bg-sky-50/70 border-sky-200"} hover:bg-[#f3f5f4]">
                         <div class="flex items-start gap-2">
-                            <span class="text-sm leading-none mt-0.5">${n.icon}</span>
-                            <div class="min-w-0 flex-1">
-                                <div class="font-bold text-[#143829] truncate">${escapeHtml(n.title)}</div>
-                                <div class="text-[11px] text-[#5e6e65] truncate">${escapeHtml(n.desc)}</div>
-                            </div>
-                            ${!isRead ? `<span class="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0"></span>` : ""}
+                            <button type="button" onclick="handleNotifClick(${idx})" class="flex items-start gap-2 flex-1 min-w-0 text-left cursor-pointer">
+                                <span class="text-sm leading-none mt-0.5">${n.icon}</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-bold text-[#143829] truncate">${escapeHtml(n.title)}</div>
+                                    <div class="text-[11px] text-[#5e6e65] truncate">${escapeHtml(n.desc)}</div>
+                                </div>
+                            </button>
+                            ${isRead
+                                ? `<button type="button" onclick="deleteReadNotification(${idx}, event)" class="text-[11px] font-semibold text-red-600 hover:underline px-1.5 py-0.5 shrink-0 cursor-pointer">Xóa</button>`
+                                : `<span class="w-2 h-2 rounded-full bg-red-500 mt-1.5 shrink-0"></span>`
+                            }
                         </div>
-                    </button>`;
+                    </div>`;
                 }).join("") : `<div class="text-center text-[#5e6e65] py-6">Chưa có thông báo nào.</div>`;
             }
         }
@@ -2138,6 +2199,23 @@
             localStorage.setItem(getNotifStorageKey(), JSON.stringify(Array.from(_readNotifIds)));
             renderNotificationBell();
             if (typeof item.action === "function") item.action();
+        }
+        function deleteReadNotification(idx, ev) {
+            if (ev) ev.stopPropagation();
+            const item = _lastBuiltNotifs[idx];
+            if (!item || !_readNotifIds.has(item.id)) return;
+            _deletedNotifIds.add(item.id);
+            localStorage.setItem(getDeletedNotifStorageKey(), JSON.stringify(Array.from(_deletedNotifIds)));
+            renderNotificationBell();
+            showToast("Đã xóa thông báo đã đọc.");
+        }
+        function clearAllReadNotifications() {
+            const readIds = _lastBuiltNotifs.filter((n) => _readNotifIds.has(n.id)).map((n) => n.id);
+            if (!readIds.length) { showToast("Không có thông báo đã đọc nào để xóa."); return; }
+            readIds.forEach((id) => _deletedNotifIds.add(id));
+            localStorage.setItem(getDeletedNotifStorageKey(), JSON.stringify(Array.from(_deletedNotifIds)));
+            renderNotificationBell();
+            showToast(`Đã xóa ${readIds.length} thông báo đã đọc.`);
         }
         function toggleNotifPanel() {
             _notifPanelOpen = !_notifPanelOpen;
@@ -2949,45 +3027,60 @@
                         </div>
                     </div>
                     <div id="quickCustomerBox" class="hidden card p-4 space-y-3 text-xs">
-                        <div class="flex items-center justify-between"><div class="font-bold text-[#143829]" id="qcFormTitle">Thêm khách hàng mới</div><button type="button" class="btn btn-sm" onclick="closeQuickCustomerForm()">✕</button></div>
-                        <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
-                            <input id="qcName" type="text" class="field-input" placeholder="Họ tên" />
-                            <input id="qcPhone" type="text" class="field-input" placeholder="Số điện thoại" />
-                            <input id="qcEmail" type="email" class="field-input" placeholder="Email" />
-                            <input id="qcState" type="text" class="field-input" placeholder="Bang (VD: CA)" />
-                            <input id="qcDob" type="date" class="field-input" title="Ngày sinh" />
-                            <select id="qcPriority" class="field-select"><option value="normal">Ưu tiên thường</option><option value="high">Ưu tiên cao</option></select>
+                        <div class="flex items-center justify-between">
+                            <div class="font-bold text-[#143829]" id="qcFormTitle">Thêm khách hàng mới</div>
+                            <button type="button" class="btn btn-sm" onclick="closeQuickCustomerForm()">✕</button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="qcSsn4" type="text" class="field-input sm:col-span-4" placeholder="4 số cuối SSN (bảo mật)" maxlength="4" />
-                            <input id="qcAddress" type="text" class="field-input sm:col-span-8" placeholder="Địa chỉ cư trú" />
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <select id="qcLob" class="field-select sm:col-span-3" onchange="updateQcApprovalOptions(this.value)">
-                                <option value="healthcare">🏥 Mảng: Healthcare</option>
-                                <option value="property_auto">🏠🚗 Mảng: Nhà &amp; Xe</option>
-                                <option value="life">🛡️ Mảng: Life Insurance</option>
-                            </select>
-                            <input id="qcPackageValue" type="number" step="0.01" min="0" class="field-input sm:col-span-2" placeholder="Giá trị gói (USD)" title="Giá trị gói mua (USD) — tự động nhảy sang thống kê Hồ sơ & Case" />
-                            <select id="qcApproval" class="field-select sm:col-span-2" title="Trạng thái kết quả (Admin cập nhật)">
-                                <option value="apply">Apply</option>
-                                <option value="approved">Approved</option>
-                            </select>
-                            <input id="qcPurpose" type="text" class="field-input sm:col-span-2" placeholder="Gói / Mục đích" />
-                            <input id="qcNextStep" type="date" class="field-input sm:col-span-3" title="Ngày bước tiếp theo" />
-                        </div>
-                        <div class="grid grid-cols-1 gap-2">
-                            <input id="qcNote" type="text" class="field-input" placeholder="Ghi chú hồ sơ / bước tiếp theo..." />
-                        </div>
-                        <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 space-y-2">
-                            <div class="font-bold text-[#143829]">👨‍👩‍👧 Gắn thẻ khách hàng liên quan (cùng gia đình)</div>
-                            <div id="qcRelatedChips" class="flex flex-wrap gap-1.5 min-h-[24px] items-center"></div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <select id="qcRelatedSelect" class="field-select max-w-sm bg-white py-1.5 text-xs"></select>
-                                <button type="button" class="btn btn-sm" onclick="addRelatedTagToForm()">+ Gắn thẻ</button>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Tên khách hàng *</label>
+                                <input id="qcName" type="text" class="field-input" placeholder="Họ và tên" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">DOB</label>
+                                <input id="qcDob" type="date" class="field-input" title="Ngày sinh" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">SĐT</label>
+                                <input id="qcPhone" type="text" class="field-input" placeholder="Số điện thoại" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">SSN</label>
+                                <input id="qcSsn4" type="text" maxlength="11" class="field-input" placeholder="4 số cuối / SSN" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Email</label>
+                                <input id="qcEmail" type="email" class="field-input" placeholder="Email" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Bang</label>
+                                <input id="qcState" type="text" maxlength="2" class="field-input uppercase" placeholder="Bang (VD: CA, GA)" />
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Địa chỉ</label>
+                                <input id="qcAddress" type="text" class="field-input" placeholder="Địa chỉ đầy đủ" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Tiến trình CS</label>
+                                <select id="qcCareProgress" class="field-select"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Mục đích</label>
+                                <select id="qcPurpose" class="field-select"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Người phụ trách (Sale)</label>
+                                <input id="qcOwnerDisplay" type="text" readonly class="field-input bg-[#f7f5ef] text-[#5e6e65]" />
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[11px] font-semibold text-[#5e6e65] mb-1">Ghi chú khách hàng</label>
+                                <textarea id="qcNote" rows="2" class="field-input" placeholder="Ghi chú khách hàng..."></textarea>
                             </div>
                         </div>
-                        <div class="flex justify-end gap-2"><button type="button" class="btn btn-sm" onclick="closeQuickCustomerForm()">Hủy</button><button type="button" class="btn btn-primary btn-sm" onclick="saveQuickCustomer()">Lưu khách</button></div>
+                        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                            <button type="button" class="btn" onclick="closeQuickCustomerForm()">Hủy</button>
+                            <button type="button" class="btn btn-primary" onclick="saveQuickCustomer()">Lưu khách hàng</button>
+                        </div>
                     </div>
                     <div class="crm-table-shell">
                         <table class="w-full text-left text-xs">
