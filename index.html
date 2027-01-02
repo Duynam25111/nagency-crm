@@ -539,6 +539,8 @@
         let _customerSearchQuery = "";
         let _customerFilterState = "ALL";
         let _customerFilterPurpose = "ALL";
+        let _customerFilterCaseStatus = "ALL";
+        let _customerFilterCareProgress = "ALL";
         let _customerQuickFilter = "all";
         let _customerCompactView = false;
         let _editingCustomerId = null;
@@ -1182,6 +1184,189 @@
             showToast(`Đã cập nhật trạng thái "${nextStatus.toUpperCase()}" cho ${c.name} & đồng bộ sang Hồ sơ & Case.`);
         }
 
+
+
+        // ================= CARE PROGRESS & POLICY RESULT MODAL (LIKE IMAGE 2) =================
+        const CARE_PROGRESS_OPTIONS = [
+            { value: "quan_tam", label: "Quan tâm" },
+            { value: "tu_van", label: "Tư vấn sản phẩm" },
+            { value: "da_gui_bmh", label: "Đã gửi bảng minh họa" },
+            { value: "cham_soc_sau_ban", label: "Chăm sóc sau bán" },
+            { value: "ngung_lien_he", label: "Yêu cầu ngừng liên hệ" }
+        ];
+        function getCustCareProgress(c) {
+            const meta = loadCustMetaMap()[String(c?.id)] || {};
+            return c?.care_progress || meta.care_progress || "quan_tam";
+        }
+        function getCustCareProgressLabel(val) {
+            return (CARE_PROGRESS_OPTIONS.find((x) => x.value === val) || CARE_PROGRESS_OPTIONS[0]).label;
+        }
+        async function updateCustomerCareProgress(custId, val) {
+            const c = customers.find((item) => String(item.id) === String(custId));
+            if (!c) return;
+            c.care_progress = val;
+            saveCustMeta(c.id, { care_progress: val });
+            if (sb) {
+                await sb.from("customers").update({ care_progress: val, updated_at: new Date().toISOString() }).eq("id", c.id).catch(() => {});
+            }
+            render();
+            showToast(`Đã cập nhật tiến trình chăm sóc: ${getCustCareProgressLabel(val)}`);
+        }
+
+        function openAddPolicyResultModal(defaultCustId = null) {
+            const existing = document.getElementById("addPolicyResultModal");
+            if (existing) existing.remove();
+            const custOpts = customers.map((cu) => `<option value="${escapeHtml(String(cu.id))}" ${String(cu.id)===String(defaultCustId)?"selected":""}>${escapeHtml(cu.name)}${cu.state ? ` · ${escapeHtml(cu.state)}` : ""}</option>`).join("");
+            const modal = document.createElement("div");
+            modal.id = "addPolicyResultModal";
+            modal.className = "modal-backdrop open";
+            modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+            modal.innerHTML = `
+                <div class="card w-full max-w-xl p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
+                    <div class="flex items-start justify-between border-b border-[#e6e2d8] pb-3">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-[#143829]">Thêm kết quả</h3>
+                            <div class="text-[11px] text-[#5e6e65] mt-0.5">Chuẩn bị hồ sơ và gửi Admin duyệt Submit. Kết quả duyệt sẽ tự cập nhật tại đây.</div>
+                        </div>
+                        <button type="button" class="btn btn-sm" onclick="document.getElementById('addPolicyResultModal')?.remove()">✕</button>
+                    </div>
+                    <div class="space-y-3.5">
+                        <div>
+                            <label class="block font-bold mb-1 text-[#143829]">Khách hàng *</label>
+                            <select id="aprCustomerId" class="field-select">${custOpts}</select>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold mb-1 text-[#143829]">Sản phẩm</label>
+                                <select id="aprLob" class="field-select" onchange="updateAprStageOptions(this.value)">
+                                    <option value="healthcare">Healthcare</option>
+                                    <option value="property_auto">Nhà &amp; Xe</option>
+                                    <option value="life" selected>Life Insurance</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-[#143829]">Tiến trình hồ sơ</label>
+                                <select id="aprStage" class="field-select"></select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-[#143829]">Case Issued (USD)</label>
+                            <div class="text-[10.5px] text-[#5e6e65] mb-1">Với Life, Case Submit lấy số lớn hơn giữa premium hợp đồng và Case Issued; không quy đổi kỳ đóng. Trạng thái hồ sơ được chọn riêng.</div>
+                            <input id="aprCaseIssuedUsd" type="number" step="0.01" min="0" class="field-input" placeholder="0.00" />
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1 text-[#143829]">Nguồn xác nhận / ghi chú</label>
+                            <textarea id="aprSourceNote" rows="3" class="field-textarea" placeholder="Nhập nguồn xác nhận, lưu ý hồ sơ..."></textarea>
+                        </div>
+                        <label class="flex items-start gap-2 text-[11px] text-[#334155] cursor-pointer">
+                            <input id="aprConfirmCheck" type="checkbox" class="mt-0.5" />
+                            <span>Tôi đã đối chiếu nguồn xác nhận và sự đồng ý của khách; đây không phải trạng thái tự lấy từ hãng.</span>
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                                <label class="block font-bold mb-1 text-[#143829]">premium theo hợp đồng (USD)</label>
+                                <input id="aprPremiumUsd" type="number" step="0.01" min="0" class="field-input" placeholder="Chưa xác nhận thì để trống" />
+                            </div>
+                            <div>
+                                <label class="block font-bold mb-1 text-[#143829]">Kỳ đóng premium</label>
+                                <select id="aprPremiumFreq" class="field-select">
+                                    <option value="USD/tháng">USD/tháng</option>
+                                    <option value="USD/quý">USD/quý</option>
+                                    <option value="USD/năm">USD/năm</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="text-[10.5px] text-[#5e6e65] leading-relaxed">
+                            Với Life, Case Submit tự lấy số lớn hơn giữa premium hợp đồng và Case Issued (USD) phía trên; không quy đổi kỳ đóng. Case Issued giữ nguyên số đã nhập. Trạng thái hồ sơ và ngày ghi nhận được quản lý riêng.
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-3 border-t border-[#e6e2d8]">
+                        <span class="text-[11px] text-[#5e6e65]">NAgency CRM · Hệ thống công ty</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="btn btn-sm" onclick="document.getElementById('addPolicyResultModal')?.remove()">Đóng</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="submitAddPolicyResultModal()">✓ Lưu</button>
+                        </div>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+            updateAprStageOptions("life");
+        }
+        function updateAprStageOptions(lob) {
+            const sel = document.getElementById("aprStage");
+            if (!sel) return;
+            const stageOpts = [
+                { value: "draft", label: "Nháp" },
+                { value: "pending_admin", label: "Chờ Admin duyệt" },
+                { value: "submitted", label: "Đã Submit" },
+                { value: "approved", label: "Hãng Approved" },
+                ...(lob === "life" ? [{ value: "issued", label: "Đã Issued" }] : []),
+                { value: "denied", label: "Hãng Denied" },
+                { value: "unsigned", label: "Khách không ký" },
+                { value: "unpaid", label: "Khách không đóng premium" },
+                { value: "cancelled", label: "Đã Cancel" }
+            ];
+            sel.innerHTML = stageOpts.map((s) => `<option value="${s.value}">${s.label}</option>`).join("");
+        }
+        async function submitAddPolicyResultModal() {
+            const custId = document.getElementById("aprCustomerId")?.value;
+            const c = customers.find((item) => String(item.id) === String(custId));
+            if (!c) { showToast("Vui lòng chọn khách hàng."); return; }
+            const confirmed = document.getElementById("aprConfirmCheck")?.checked;
+            if (!confirmed) { showToast("Vui lòng tick xác nhận đã đối chiếu nguồn xác nhận và sự đồng ý của khách."); return; }
+            const lob = document.getElementById("aprLob")?.value || "life";
+            const stageVal = document.getElementById("aprStage")?.value || "draft";
+            const issuedUsd = Number(document.getElementById("aprCaseIssuedUsd")?.value || 0);
+            const premiumRaw = document.getElementById("aprPremiumUsd")?.value;
+            const premiumUsd = premiumRaw !== "" && premiumRaw !== null ? Number(premiumRaw) : 0;
+            const freq = document.getElementById("aprPremiumFreq")?.value || "USD/tháng";
+            const note = (document.getElementById("aprSourceNote")?.value || "").trim();
+
+            const submitUsd = lob === "life" ? Math.max(premiumUsd, issuedUsd) : (premiumUsd || issuedUsd);
+            const isOutcome = ["denied", "unsigned", "unpaid", "cancelled"].includes(stageVal);
+            const polStatus = isOutcome ? stageVal : stageVal;
+            const purposeLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+
+            const list = getCustPolicies(c);
+            const newPol = {
+                id: `pol_${c.id}_${Date.now()}`,
+                lob,
+                package_value_usd: submitUsd,
+                case_issued_usd: issuedUsd,
+                premium_usd: premiumUsd,
+                premium_freq: freq,
+                status: polStatus,
+                source_note: note,
+                purpose: purposeLabel
+            };
+            list.push(newPol);
+            saveCustMeta(c.id, { policies: list });
+
+            // Sync into Hồ sơ & Case
+            loadCasesLocal();
+            const caseId = `case_${newPol.id}`;
+            const rec = {
+                id: caseId,
+                customer_id: String(c.id),
+                customer_name: c.name || "",
+                case_code: `KH-${String(newPol.id).slice(-4).toUpperCase()}`,
+                line_of_business: lob,
+                stage: isOutcome ? "submitted" : stageVal,
+                outcome: isOutcome ? stageVal : "none",
+                case_submit_usd: submitUsd,
+                case_issued_usd: issuedUsd,
+                months_active: 0,
+                paid_24m: false,
+                owner_name: meProfile?.full_name || meProfile?.email || "NAgency",
+                updated_at: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })
+            };
+            _cases.unshift(rec);
+            saveCasesLocal();
+
+            await syncPolicyTaskForAdmin(c, newPol);
+            document.getElementById("addPolicyResultModal")?.remove();
+            render();
+            showToast(`Đã lưu kết quả ${purposeLabel} (Submit: ${fmtUsd(submitUsd)}) & giao Task duyệt cho Admin.`);
+        }
 
         // ================= MULTI-POLICY PER CUSTOMER & ADMIN TASK LOCK =================
         function getCustPolicies(c) {
@@ -2707,7 +2892,10 @@
                 const qDigits = q.replace(/[^\d]/g, "");
                 const filtered = customers.filter((c) => {
                     if (_customerFilterState !== "ALL" && (c.state || "").trim().toUpperCase() !== _customerFilterState) return false;
-                    if (_customerFilterPurpose !== "ALL" && (c.purpose || "").trim() !== _customerFilterPurpose) return false;
+                    const pols = getCustPolicies(c);
+                    if (_customerFilterPurpose !== "ALL" && !pols.some((p) => p.lob === _customerFilterPurpose)) return false;
+                    if (_customerFilterCaseStatus !== "ALL" && !pols.some((p) => String(p.status || "").toLowerCase() === _customerFilterCaseStatus.toLowerCase())) return false;
+                    if (_customerFilterCareProgress !== "ALL" && getCustCareProgress(c) !== _customerFilterCareProgress) return false;
                     if (_customerQuickFilter === "today" && c.next_step_date !== today) return false;
                     if (_customerQuickFilter === "priority" && c.priority !== "high") return false;
                     if (!q) return true;
@@ -2731,9 +2919,28 @@
                                 <option value="ALL" ${_customerFilterState==="ALL"?"selected":""}>Mọi tiểu bang</option>
                                 ${statesList.map((st) => `<option value="${escapeHtml(st)}" ${_customerFilterState===st?"selected":""}>${escapeHtml(st)}</option>`).join("")}
                             </select>
-                            <select class="field-select max-w-[175px]" onchange="_customerFilterPurpose=this.value;render();">
+                            <select class="field-select max-w-[155px]" onchange="_customerFilterPurpose=this.value;render();">
                                 <option value="ALL" ${_customerFilterPurpose==="ALL"?"selected":""}>Mọi mục đích</option>
-                                ${purposesList.map((p) => `<option value="${escapeHtml(p)}" ${_customerFilterPurpose===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+                                <option value="healthcare" ${_customerFilterPurpose==="healthcare"?"selected":""}>Healthcare</option>
+                                <option value="property_auto" ${_customerFilterPurpose==="property_auto"?"selected":""}>Nhà &amp; Xe</option>
+                                <option value="life" ${_customerFilterPurpose==="life"?"selected":""}>Life Insurance</option>
+                            </select>
+                            <select class="field-select max-w-[175px]" onchange="_customerFilterCaseStatus=this.value;render();">
+                                <option value="ALL" ${_customerFilterCaseStatus==="ALL"?"selected":""}>Mọi trạng thái hồ sơ</option>
+                                <option value="draft" ${_customerFilterCaseStatus==="draft"?"selected":""}>Nháp</option>
+                                <option value="pending_admin" ${_customerFilterCaseStatus==="pending_admin"?"selected":""}>Chờ Admin duyệt</option>
+                                <option value="submitted" ${_customerFilterCaseStatus==="submitted"?"selected":""}>Đã Submit</option>
+                                <option value="apply" ${_customerFilterCaseStatus==="apply"?"selected":""}>Apply</option>
+                                <option value="approved" ${_customerFilterCaseStatus==="approved"?"selected":""}>Approved</option>
+                                <option value="issued" ${_customerFilterCaseStatus==="issued"?"selected":""}>Đã Issued</option>
+                                <option value="denied" ${_customerFilterCaseStatus==="denied"?"selected":""}>Hãng Denied</option>
+                                <option value="unsigned" ${_customerFilterCaseStatus==="unsigned"?"selected":""}>Khách không ký</option>
+                                <option value="unpaid" ${_customerFilterCaseStatus==="unpaid"?"selected":""}>Khách không đóng premium</option>
+                                <option value="cancelled" ${_customerFilterCaseStatus==="cancelled"?"selected":""}>Đã Cancel</option>
+                            </select>
+                            <select class="field-select max-w-[185px]" onchange="_customerFilterCareProgress=this.value;render();">
+                                <option value="ALL" ${_customerFilterCareProgress==="ALL"?"selected":""}>Mọi tiến trình CS</option>
+                                ${CARE_PROGRESS_OPTIONS.map((o) => `<option value="${o.value}" ${_customerFilterCareProgress===o.value?"selected":""}>${o.label}</option>`).join("")}
                             </select>
                         </div>
                         <div class="flex items-center gap-2">
@@ -2819,7 +3026,7 @@
                                                             : `<span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200 mt-1 text-[9.5px]">${escapeHtml((stList.find((x)=>x.value===p.status)||stList[0]).label)}</span>`}
                                                     </div>`;
                                                 }).join("") + `
-                                                <button type="button" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer" onclick="const l=prompt('Chọn mảng: healthcare, property_auto, hoặc life','life'); if(!l) return; const v=prompt('Nhập giá trị gói (USD):','0'); addPolicyForCustomer('${c.id}', ['healthcare','property_auto','life'].includes(l)?l:'healthcare', Number(v||0));">+ Thêm hồ sơ gói khác</button>
+                                                <button type="button" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer" onclick="openAddPolicyResultModal('${c.id}')">+ Thêm hồ sơ gói khác</button>
                                                 </div>`;
                                             })()}
                                         </td>
