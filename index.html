@@ -1060,6 +1060,119 @@
             _formRelatedCustomerIds = _formRelatedCustomerIds.filter((x) => String(x) !== String(id));
             renderFormRelatedTagsUI();
         }
+        
+        // ================= CUSTOMER <-> CASE AUTO-SYNC & LOB STATUSES =================
+        const CUST_LOB_STATUSES = {
+            healthcare: [
+                { value: "apply", label: "Apply", stage: "submitted" },
+                { value: "approved", label: "Approved", stage: "approved" }
+            ],
+            property_auto: [
+                { value: "apply", label: "Apply", stage: "submitted" },
+                { value: "approved", label: "Approved", stage: "approved" }
+            ],
+            life: [
+                { value: "submit", label: "Submit", stage: "submitted" },
+                { value: "approved", label: "Approved", stage: "approved" },
+                { value: "issued", label: "Issued", stage: "issued" }
+            ]
+        };
+        function getCustMetaStorageKey() { return `nagency_cust_meta_v1_${meProfile?.id || "anon"}`; }
+        function loadCustMetaMap() {
+            try { return JSON.parse(localStorage.getItem(getCustMetaStorageKey()) || "{}"); } catch (_) { return {}; }
+        }
+        function saveCustMeta(custId, meta) {
+            if (!custId) return;
+            const all = loadCustMetaMap();
+            all[String(custId)] = { ...(all[String(custId)] || {}), ...meta };
+            try { localStorage.setItem(getCustMetaStorageKey(), JSON.stringify(all)); } catch (_) {}
+        }
+        function getCustLob(c) {
+            const meta = loadCustMetaMap()[String(c?.id)] || {};
+            if (c?.line_of_business) return c.line_of_business;
+            if (meta.line_of_business) return meta.line_of_business;
+            const p = String(c?.purpose || "").toLowerCase();
+            if (p.includes("life") || p.includes("nhân thọ")) return "life";
+            if (p.includes("nhà") || p.includes("xe") || p.includes("auto") || p.includes("home") || p.includes("p&c")) return "property_auto";
+            return "healthcare";
+        }
+        function getCustPackageValue(c) {
+            const meta = loadCustMetaMap()[String(c?.id)] || {};
+            const v = c?.package_value_usd ?? meta.package_value_usd ?? 0;
+            return Number(v || 0);
+        }
+        function getCustStatusLabel(c) {
+            const lob = getCustLob(c);
+            const raw = String(c?.approval_status || (loadCustMetaMap()[String(c?.id)]?.approval_status) || "").toLowerCase();
+            const list = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+            const found = list.find((x) => x.value === raw);
+            if (found) return found.label;
+            if (raw.includes("issued")) return "Issued";
+            if (raw.includes("approved")) return "Approved";
+            if (raw.includes("submit")) return "Submit";
+            return list[0].label;
+        }
+        function getCustStatusValue(c) {
+            const lob = getCustLob(c);
+            const raw = String(c?.approval_status || (loadCustMetaMap()[String(c?.id)]?.approval_status) || "").toLowerCase();
+            const list = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+            if (list.some((x) => x.value === raw)) return raw;
+            if (raw.includes("issued") && lob === "life") return "issued";
+            if (raw.includes("approved")) return "approved";
+            return list[0].value;
+        }
+        function updateQcApprovalOptions(lob, selectedVal = "") {
+            const sel = document.getElementById("qcApproval");
+            if (!sel) return;
+            const list = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+            const target = list.some((x) => x.value === selectedVal) ? selectedVal : list[0].value;
+            sel.innerHTML = list.map((x) => `<option value="${x.value}" ${x.value === target ? "selected" : ""}>${x.label}</option>`).join("");
+            sel.disabled = !isAdminAccount();
+            sel.title = isAdminAccount() ? "Admin cập nhật trạng thái kết quả" : "Chỉ Admin mới được cập nhật trạng thái kết quả";
+        }
+        function syncCustomerToCases(cust, lob, pkgValueUsd, statusVal) {
+            loadCasesLocal();
+            const list = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+            const stObj = list.find((x) => x.value === statusVal) || list[0];
+            const stage = stObj.stage || "submitted";
+            const amt = Number(pkgValueUsd || 0);
+            const caseCode = `KH-${String(cust.id).slice(-4).toUpperCase()}`;
+            const idx = _cases.findIndex((x) => String(x.customer_id) === String(cust.id) || (x.customer_name && x.customer_name.toLowerCase() === String(cust.name || "").toLowerCase() && x.line_of_business === lob));
+            const rec = {
+                id: idx !== -1 ? _cases[idx].id : `case_cust_${cust.id}`,
+                customer_id: String(cust.id),
+                customer_name: cust.name || "",
+                case_code: idx !== -1 ? _cases[idx].case_code : caseCode,
+                line_of_business: lob,
+                stage,
+                outcome: "none",
+                case_submit_usd: amt,
+                case_issued_usd: stage === "issued" ? amt : (idx !== -1 ? Number(_cases[idx].case_issued_usd || 0) : 0),
+                months_active: idx !== -1 ? Number(_cases[idx].months_active || 0) : 0,
+                paid_24m: idx !== -1 ? Boolean(_cases[idx].paid_24m) : false,
+                owner_name: meProfile?.full_name || meProfile?.email || "NAgency",
+                updated_at: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })
+            };
+            if (idx !== -1) _cases[idx] = rec;
+            else _cases.unshift(rec);
+            saveCasesLocal();
+        }
+        async function adminQuickUpdateCustomerStatus(custId, nextStatus) {
+            if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền cập nhật trạng thái kết quả."); return; }
+            const c = customers.find((item) => String(item.id) === String(custId));
+            if (!c) return;
+            const lob = getCustLob(c);
+            const pkgVal = getCustPackageValue(c);
+            c.approval_status = nextStatus;
+            saveCustMeta(c.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: nextStatus });
+            syncCustomerToCases(c, lob, pkgVal, nextStatus);
+            if (sb) {
+                await sb.from("customers").update({ approval_status: nextStatus, updated_at: new Date().toISOString() }).eq("id", c.id);
+            }
+            render();
+            showToast(`Đã cập nhật trạng thái "${nextStatus.toUpperCase()}" cho ${c.name} & đồng bộ sang Hồ sơ & Case.`);
+        }
+
         function openQuickCustomerForm() {
             _editingCustomerId = null; _formRelatedCustomerIds = [];
             document.getElementById("quickCustomerBox")?.classList.remove("hidden");
@@ -1067,7 +1180,9 @@
             ["qcName", "qcPhone", "qcEmail", "qcState", "qcDob", "qcSsn4", "qcAddress", "qcPurpose", "qcNote"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
             document.getElementById("qcPriority").value = "normal";
             document.getElementById("qcNextStep").value = new Date().toISOString().slice(0, 10);
-            document.getElementById("qcApproval").value = "pending";
+            document.getElementById("qcLob").value = "healthcare";
+            document.getElementById("qcPackageValue").value = "";
+            updateQcApprovalOptions("healthcare", "apply");
             renderFormRelatedTagsUI();
             document.getElementById("qcName")?.focus();
         }
@@ -1088,7 +1203,10 @@
             document.getElementById("qcPurpose").value = c.purpose || "";
             document.getElementById("qcPriority").value = c.priority || "normal";
             document.getElementById("qcNextStep").value = c.next_step_date || "";
-            document.getElementById("qcApproval").value = c.approval_status || "pending";
+            const lobVal = getCustLob(c);
+            document.getElementById("qcLob").value = lobVal;
+            document.getElementById("qcPackageValue").value = getCustPackageValue(c) || "";
+            updateQcApprovalOptions(lobVal, getCustStatusValue(c));
             document.getElementById("qcNote").value = c.note || "";
             renderFormRelatedTagsUI();
             document.getElementById("qcName")?.focus();
@@ -1112,6 +1230,11 @@
             }
         }
         async function saveQuickCustomer() {
+            const lob = document.getElementById("qcLob")?.value || "healthcare";
+            const pkgVal = Number(document.getElementById("qcPackageValue")?.value || 0);
+            const lobDefaultLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Health Care / ACA");
+            const defaultStatus = lob === "life" ? "submit" : "apply";
+            const statusVal = isAdminAccount() ? (document.getElementById("qcApproval")?.value || defaultStatus) : defaultStatus;
             const payload = {
                 name: (document.getElementById("qcName")?.value || "").trim(),
                 cell_phone: (document.getElementById("qcPhone")?.value || "").trim(),
@@ -1120,10 +1243,10 @@
                 dob: (document.getElementById("qcDob")?.value || "").trim(),
                 ssn_last4: (document.getElementById("qcSsn4")?.value || "").replace(/\D/g, "").slice(-4),
                 address: (document.getElementById("qcAddress")?.value || "").trim(),
-                purpose: (document.getElementById("qcPurpose")?.value || "").trim() || "Health Care / ACA",
+                purpose: (document.getElementById("qcPurpose")?.value || "").trim() || lobDefaultLabel,
                 priority: document.getElementById("qcPriority")?.value || "normal",
                 next_step_date: (document.getElementById("qcNextStep")?.value || "").trim(),
-                approval_status: document.getElementById("qcApproval")?.value || "pending",
+                approval_status: statusVal,
                 note: (document.getElementById("qcNote")?.value || "").trim(),
                 related_customer_ids: [..._formRelatedCustomerIds],
                 updated_at: new Date().toISOString()
@@ -1133,18 +1256,22 @@
                 const { data, error } = await sb.from("customers").update(payload).eq("id", _editingCustomerId).select().single();
                 if (error) { showToast("Lỗi cập nhật: " + error.message); return; }
                 const idx = customers.findIndex((c) => c.id === _editingCustomerId);
-                if (idx !== -1) customers[idx] = data;
+                if (idx !== -1) customers[idx] = { ...data, line_of_business: lob, package_value_usd: pkgVal };
+                saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
+                syncCustomerToCases(data, lob, pkgVal, statusVal);
                 await syncBiDirectionalFamilyLinksCloud(data.id, data.related_customer_ids);
                 closeQuickCustomerForm(); render();
-                showToast(`Đã cập nhật khách hàng ${data.name}.`);
+                showToast(`Đã cập nhật ${data.name} & tự động đồng bộ vào Hồ sơ & Case.`);
                 return;
             }
             const { data, error } = await sb.from("customers").insert({ ...payload, owner_id: meProfile.id }).select().single();
             if (error) { showToast("Lỗi thêm khách: " + error.message); return; }
-            customers.unshift(data);
+            customers.unshift({ ...data, line_of_business: lob, package_value_usd: pkgVal });
+            saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
+            syncCustomerToCases(data, lob, pkgVal, statusVal);
             await syncBiDirectionalFamilyLinksCloud(data.id, data.related_customer_ids);
             closeQuickCustomerForm(); render();
-            showToast(`Đã thêm khách hàng ${data.name}.`);
+            showToast(`Đã thêm ${data.name} & tự động đồng bộ vào Hồ sơ & Case.`);
         }
         async function toggleCustomerPriority(id) {
             const c = customers.find((item) => item.id === id);
@@ -2489,10 +2616,21 @@
                             <input id="qcAddress" type="text" class="field-input sm:col-span-8" placeholder="Địa chỉ cư trú" />
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="qcPurpose" type="text" class="field-input sm:col-span-3" placeholder="Mục đích (Health Care)" />
-                            <input id="qcNextStep" type="date" class="field-input sm:col-span-2" />
-                            <select id="qcApproval" class="field-select sm:col-span-2"><option value="pending">Chờ duyệt</option><option value="approved_health_care">Approved Health Care</option><option value="approved_life">Approved Life</option><option value="approved_pc">Approved P&amp;C</option></select>
-                            <input id="qcNote" type="text" class="field-input sm:col-span-5" placeholder="Ghi chú hồ sơ / bước tiếp theo..." />
+                            <select id="qcLob" class="field-select sm:col-span-3" onchange="updateQcApprovalOptions(this.value)">
+                                <option value="healthcare">🏥 Mảng: Healthcare</option>
+                                <option value="property_auto">🏠🚗 Mảng: Nhà &amp; Xe</option>
+                                <option value="life">🛡️ Mảng: Life Insurance</option>
+                            </select>
+                            <input id="qcPackageValue" type="number" step="0.01" min="0" class="field-input sm:col-span-2" placeholder="Giá trị gói (USD)" title="Giá trị gói mua (USD) — tự động nhảy sang thống kê Hồ sơ & Case" />
+                            <select id="qcApproval" class="field-select sm:col-span-2" title="Trạng thái kết quả (Admin cập nhật)">
+                                <option value="apply">Apply</option>
+                                <option value="approved">Approved</option>
+                            </select>
+                            <input id="qcPurpose" type="text" class="field-input sm:col-span-2" placeholder="Gói / Mục đích" />
+                            <input id="qcNextStep" type="date" class="field-input sm:col-span-3" title="Ngày bước tiếp theo" />
+                        </div>
+                        <div class="grid grid-cols-1 gap-2">
+                            <input id="qcNote" type="text" class="field-input" placeholder="Ghi chú hồ sơ / bước tiếp theo..." />
                         </div>
                         <div class="rounded-xl border border-[#e6e2d8] bg-[#faf9f5] p-3 space-y-2">
                             <div class="font-bold text-[#143829]">👨‍👩‍👧 Gắn thẻ khách hàng liên quan (cùng gia đình)</div>
@@ -2525,7 +2663,20 @@
                                             ${c.address ? `<div class="text-[10px] text-[#5e6e65] truncate max-w-[200px]">📍 ${escapeHtml(c.address)}</div>` : ""}
                                         </td>
                                         <td class="py-3 px-3">${escapeHtml(c.state || "—")}</td>
-                                        <td class="py-3 px-3">${escapeHtml(c.purpose || "—")}</td>
+                                        <td class="py-3 px-3">
+                                            ${(() => {
+                                                const lob = getCustLob(c);
+                                                const pkgVal = getCustPackageValue(c);
+                                                const stVal = getCustStatusValue(c);
+                                                const stList = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+                                                const lobLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+                                                return `<div class="font-bold text-[#143829]">${lobLabel}</div>
+                                                    <div class="text-[11px] font-bold text-emerald-700">${pkgVal > 0 ? fmtUsd(pkgVal) : "Chưa nhập giá"}</div>
+                                                    ${isAdminAccount()
+                                                        ? `<select class="field-select py-0.5 px-1.5 text-[10.5px] mt-1" onchange="adminQuickUpdateCustomerStatus('${c.id}', this.value)">${stList.map((s) => `<option value="${s.value}" ${s.value === stVal ? "selected" : ""}>${s.label}</option>`).join("")}</select>`
+                                                        : `<span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200 mt-1">${escapeHtml(getCustStatusLabel(c))}</span>`}`;
+                                            })()}
+                                        </td>
                                         ${!_customerCompactView ? `<td class="py-3 px-3"><div class="font-semibold">${escapeHtml(c.next_step_date || "Chưa đặt lịch")}</div><div class="text-[11px] text-[#5e6e65] truncate max-w-[220px]">${escapeHtml(c.note || "")}</div></td>` : ""}
                                         <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                                             <button type="button" class="btn btn-sm" onclick="openCustomerDetailPage('${c.id}')">Chi tiết</button>
