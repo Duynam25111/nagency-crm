@@ -249,10 +249,19 @@
                 <span class="text-xs font-extrabold text-[#713f12] flex items-center gap-1">📌 Ghi chú nhanh</span>
                 <div class="flex items-center gap-1">
                     <span id="globalStickySaved" class="text-[10px] text-[#854d0e] font-semibold"></span>
+                    <input id="globalStickyColor" type="color" value="#fef08a" title="Đổi màu ghi chú nhanh" class="w-4 h-4 rounded cursor-pointer border border-black/20 bg-transparent p-0" oninput="setGlobalStickyColor(this.value)" />
                     <button type="button" onclick="toggleGlobalSticky()" id="globalStickyToggleBtn" class="px-1.5 py-0.5 rounded bg-black/10 hover:bg-black/20 text-[11px] font-bold text-[#713f12] cursor-pointer" title="Thu gọn / Mở rộng">—</button>
                 </div>
             </div>
             <div id="globalStickyBody">
+                <div class="flex items-center gap-1 px-2.5 pt-2 pb-1">
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#fef08a" title="Vàng" onclick="setGlobalStickyColor('#fef08a')"></button>
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#fbcfe8" title="Hồng" onclick="setGlobalStickyColor('#fbcfe8')"></button>
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#bae6fd" title="Xanh dương" onclick="setGlobalStickyColor('#bae6fd')"></button>
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#bbf7d0" title="Xanh lá" onclick="setGlobalStickyColor('#bbf7d0')"></button>
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#fed7aa" title="Cam" onclick="setGlobalStickyColor('#fed7aa')"></button>
+                    <button type="button" class="w-4 h-4 rounded-full border border-black/20 cursor-pointer" style="background:#e9d5ff" title="Tím" onclick="setGlobalStickyColor('#e9d5ff')"></button>
+                </div>
                 <textarea id="globalStickyText" placeholder="Ghi nhanh số điện thoại, việc cần gọi lại, nhắc lịch... (Tự lưu & bám theo mọi trang)" oninput="saveGlobalSticky()"></textarea>
             </div>
         </div>
@@ -1173,6 +1182,114 @@
             showToast(`Đã cập nhật trạng thái "${nextStatus.toUpperCase()}" cho ${c.name} & đồng bộ sang Hồ sơ & Case.`);
         }
 
+
+        // ================= MULTI-POLICY PER CUSTOMER & ADMIN TASK LOCK =================
+        function getCustPolicies(c) {
+            const meta = loadCustMetaMap()[String(c?.id)] || {};
+            if (Array.isArray(meta.policies) && meta.policies.length) return meta.policies;
+            const lob = getCustLob(c);
+            const pkg = getCustPackageValue(c);
+            const st = getCustStatusValue(c);
+            return [{ id: `pol_${c?.id}_0`, lob, package_value_usd: pkg, status: st, purpose: c?.purpose || "" }];
+        }
+        function getAdminProfileId() {
+            const adm = profiles.find((p) => p.role === "admin");
+            return adm?.id || meProfile?.id || "";
+        }
+        function isPolicyDoneStatus(lob, statusVal) {
+            const st = String(statusVal || "").toLowerCase();
+            if (lob === "life") return st === "issued";
+            return st === "approved";
+        }
+        async function syncPolicyTaskForAdmin(cust, pol) {
+            const adminId = getAdminProfileId();
+            if (!adminId || !sb) return;
+            const lobLabel = pol.lob === "life" ? "Life Insurance" : (pol.lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+            const reqLabel = pol.lob === "life" ? "Issued" : "Approved";
+            const tag = `[POLICY_ID:${pol.id}]`;
+            const isDone = isPolicyDoneStatus(pol.lob, pol.status);
+            const existing = tasks.find((t) => String(t.detail || "").includes(tag));
+            const title = `Duyệt hồ sơ ${lobLabel}: ${cust.name}`;
+            const detail = `${tag} Khách: ${cust.name} | Mảng: ${lobLabel} | Giá trị gói: ${fmtUsd(pol.package_value_usd)} | Trạng thái hiện tại: ${String(pol.status || "").toUpperCase()}. Task chỉ được tick xong khi đạt trạng thái ${reqLabel}.`;
+            if (existing) {
+                existing.done = isDone;
+                existing.detail = detail;
+                existing.title = title;
+                await sb.from("tasks").update({ done: isDone, detail, title }).eq("id", existing.id);
+                return;
+            }
+            const { data, error } = await sb.from("tasks").insert({
+                owner_id: adminId,
+                title,
+                detail,
+                customer_email: cust.email || "",
+                due_date: cust.next_step_date || new Date().toISOString().slice(0, 10),
+                done: isDone
+            }).select().single();
+            if (!error && data) tasks.unshift(data);
+        }
+        function syncPolicyToCases(cust, pol) {
+            loadCasesLocal();
+            const lob = pol.lob || "healthcare";
+            const list = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
+            const stObj = list.find((x) => x.value === pol.status) || list[0];
+            const stage = stObj.stage || "submitted";
+            const amt = Number(pol.package_value_usd || 0);
+            const caseId = `case_${pol.id}`;
+            const idx = _cases.findIndex((x) => String(x.id) === caseId);
+            const rec = {
+                id: caseId,
+                customer_id: String(cust.id),
+                customer_name: cust.name || "",
+                case_code: idx !== -1 ? _cases[idx].case_code : `KH-${String(pol.id).slice(-4).toUpperCase()}`,
+                line_of_business: lob,
+                stage,
+                outcome: "none",
+                case_submit_usd: amt,
+                case_issued_usd: stage === "issued" ? amt : (idx !== -1 ? Number(_cases[idx].case_issued_usd || 0) : 0),
+                months_active: idx !== -1 ? Number(_cases[idx].months_active || 0) : 0,
+                paid_24m: idx !== -1 ? Boolean(_cases[idx].paid_24m) : false,
+                owner_name: meProfile?.full_name || meProfile?.email || "NAgency",
+                updated_at: new Date().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })
+            };
+            if (idx !== -1) _cases[idx] = rec;
+            else _cases.unshift(rec);
+            saveCasesLocal();
+        }
+        async function addPolicyForCustomer(custId, lob, pkgVal) {
+            const c = customers.find((item) => String(item.id) === String(custId));
+            if (!c) return;
+            const list = getCustPolicies(c);
+            const defaultStatus = lob === "life" ? "submit" : "apply";
+            const newPol = {
+                id: `pol_${c.id}_${Date.now()}`,
+                lob,
+                package_value_usd: Number(pkgVal || 0),
+                status: defaultStatus,
+                purpose: lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare")
+            };
+            list.push(newPol);
+            saveCustMeta(c.id, { policies: list });
+            syncPolicyToCases(c, newPol);
+            await syncPolicyTaskForAdmin(c, newPol);
+            render();
+            showToast(`Đã thêm hồ sơ ${newPol.purpose} (${fmtUsd(newPol.package_value_usd)}) & giao task cho Admin.`);
+        }
+        async function adminUpdatePolicyStatus(custId, polId, nextStatus) {
+            if (!isAdminAccount()) { showToast("Chỉ Admin mới có quyền cập nhật trạng thái hồ sơ."); return; }
+            const c = customers.find((item) => String(item.id) === String(custId));
+            if (!c) return;
+            const list = getCustPolicies(c);
+            const pol = list.find((p) => String(p.id) === String(polId));
+            if (!pol) return;
+            pol.status = nextStatus;
+            saveCustMeta(c.id, { policies: list });
+            syncPolicyToCases(c, pol);
+            await syncPolicyTaskForAdmin(c, pol);
+            render();
+            showToast(`Đã cập nhật trạng thái hồ sơ "${nextStatus.toUpperCase()}" & đồng bộ Case/Task.`);
+        }
+
         function openQuickCustomerForm() {
             _editingCustomerId = null; _formRelatedCustomerIds = [];
             document.getElementById("quickCustomerBox")?.classList.remove("hidden");
@@ -1259,6 +1376,13 @@
                 if (idx !== -1) customers[idx] = { ...data, line_of_business: lob, package_value_usd: pkgVal };
                 saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
                 syncCustomerToCases(data, lob, pkgVal, statusVal);
+                const firstPol = { id: `pol_${data.id}_0`, lob, package_value_usd: pkgVal, status: statusVal, purpose: payload.purpose };
+                const existingPols = getCustPolicies(data);
+                if (existingPols.length) existingPols[0] = { ...existingPols[0], ...firstPol };
+                else existingPols.push(firstPol);
+                saveCustMeta(data.id, { policies: existingPols, line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal });
+                syncPolicyToCases(data, existingPols[0]);
+                await syncPolicyTaskForAdmin(data, existingPols[0]);
                 await syncBiDirectionalFamilyLinksCloud(data.id, data.related_customer_ids);
                 closeQuickCustomerForm(); render();
                 showToast(`Đã cập nhật ${data.name} & tự động đồng bộ vào Hồ sơ & Case.`);
@@ -1376,6 +1500,22 @@
         async function toggleTaskDone(id) {
             const t = tasks.find((item) => item.id === id);
             if (!t) return;
+            if (!t.done && String(t.detail || "").includes("[POLICY_ID:")) {
+                const m = String(t.detail || "").match(/\[POLICY_ID:([^\]]+)\]/);
+                if (m) {
+                    const polId = m[1];
+                    let foundPol = null;
+                    for (const c of customers) {
+                        const p = getCustPolicies(c).find((x) => String(x.id) === String(polId));
+                        if (p) { foundPol = p; break; }
+                    }
+                    if (foundPol && !isPolicyDoneStatus(foundPol.lob, foundPol.status)) {
+                        const reqLabel = foundPol.lob === "life" ? "Issued" : "Approved";
+                        showToast(`Không thể tick xong! Hồ sơ phải đạt trạng thái "${reqLabel}" trước khi hoàn tất task.`);
+                        return;
+                    }
+                }
+            }
             const { error } = await sb.from("tasks").update({ done: !t.done }).eq("id", id);
             if (error) { showToast(error.message); return; }
             t.done = !t.done; render();
@@ -2665,16 +2805,22 @@
                                         <td class="py-3 px-3">${escapeHtml(c.state || "—")}</td>
                                         <td class="py-3 px-3">
                                             ${(() => {
-                                                const lob = getCustLob(c);
-                                                const pkgVal = getCustPackageValue(c);
-                                                const stVal = getCustStatusValue(c);
-                                                const stList = CUST_LOB_STATUSES[lob] || CUST_LOB_STATUSES.healthcare;
-                                                const lobLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
-                                                return `<div class="font-bold text-[#143829]">${lobLabel}</div>
-                                                    <div class="text-[11px] font-bold text-emerald-700">${pkgVal > 0 ? fmtUsd(pkgVal) : "Chưa nhập giá"}</div>
-                                                    ${isAdminAccount()
-                                                        ? `<select class="field-select py-0.5 px-1.5 text-[10.5px] mt-1" onchange="adminQuickUpdateCustomerStatus('${c.id}', this.value)">${stList.map((s) => `<option value="${s.value}" ${s.value === stVal ? "selected" : ""}>${s.label}</option>`).join("")}</select>`
-                                                        : `<span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200 mt-1">${escapeHtml(getCustStatusLabel(c))}</span>`}`;
+                                                const pols = getCustPolicies(c);
+                                                return `<div class="space-y-1.5">` + pols.map((p) => {
+                                                    const stList = CUST_LOB_STATUSES[p.lob] || CUST_LOB_STATUSES.healthcare;
+                                                    const lobLabel = p.lob === "life" ? "Life" : (p.lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+                                                    return `<div class="rounded-lg border border-[#e6e2d8] bg-[#faf9f5] p-1.5">
+                                                        <div class="flex items-center justify-between gap-1">
+                                                            <span class="font-bold text-[#143829] text-[10.5px]">${lobLabel}</span>
+                                                            <span class="font-bold text-emerald-700 text-[10.5px]">${Number(p.package_value_usd || 0) > 0 ? fmtUsd(p.package_value_usd) : "Chưa có giá"}</span>
+                                                        </div>
+                                                        ${isAdminAccount()
+                                                            ? `<select class="field-select py-0.5 px-1 text-[10px] mt-1" onchange="adminUpdatePolicyStatus('${c.id}','${p.id}', this.value)">${stList.map((s) => `<option value="${s.value}" ${s.value === p.status ? "selected" : ""}>${s.label}</option>`).join("")}</select>`
+                                                            : `<span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200 mt-1 text-[9.5px]">${escapeHtml((stList.find((x)=>x.value===p.status)||stList[0]).label)}</span>`}
+                                                    </div>`;
+                                                }).join("") + `
+                                                <button type="button" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer" onclick="const l=prompt('Chọn mảng: healthcare, property_auto, hoặc life','life'); if(!l) return; const v=prompt('Nhập giá trị gói (USD):','0'); addPolicyForCustomer('${c.id}', ['healthcare','property_auto','life'].includes(l)?l:'healthcare', Number(v||0));">+ Thêm hồ sơ gói khác</button>
+                                                </div>`;
                                             })()}
                                         </td>
                                         ${!_customerCompactView ? `<td class="py-3 px-3"><div class="font-semibold">${escapeHtml(c.next_step_date || "Chưa đặt lịch")}</div><div class="text-[11px] text-[#5e6e65] truncate max-w-[220px]">${escapeHtml(c.note || "")}</div></td>` : ""}
@@ -2962,6 +3108,11 @@
                 const raw = localStorage.getItem(GLOBAL_STICKY_KEY);
                 const data = raw ? JSON.parse(raw) : {};
                 txt.value = data.text || "";
+                if (data.color) {
+                    box.style.background = data.color;
+                    const clrInp = document.getElementById("globalStickyColor");
+                    if (clrInp) clrInp.value = data.color;
+                }
                 if (data.collapsed) {
                     box.classList.add("collapsed");
                     if (btn) btn.textContent = "+";
@@ -2980,13 +3131,22 @@
             const saved = document.getElementById("globalStickySaved");
             if (!box || !txt) return;
             const prev = (() => { try { return JSON.parse(localStorage.getItem(GLOBAL_STICKY_KEY) || "{}"); } catch (_) { return {}; } })();
+            const clrInp = document.getElementById("globalStickyColor");
             const next = {
                 ...prev,
                 text: txt.value,
+                color: clrInp ? clrInp.value : (prev.color || "#fef08a"),
                 collapsed: box.classList.contains("collapsed")
             };
             try { localStorage.setItem(GLOBAL_STICKY_KEY, JSON.stringify(next)); } catch (_) {}
             if (saved) { saved.textContent = "Đã lưu"; setTimeout(() => { if (saved.textContent === "Đã lưu") saved.textContent = ""; }, 1200); }
+        }
+        function setGlobalStickyColor(color) {
+            const box = document.getElementById("globalStickyNote");
+            const clrInp = document.getElementById("globalStickyColor");
+            if (box) box.style.background = color;
+            if (clrInp) clrInp.value = color;
+            saveGlobalSticky();
         }
         function toggleGlobalSticky() {
             const box = document.getElementById("globalStickyNote");
