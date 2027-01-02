@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NAgency CRM v5.1 — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm (Online Supabase)</title>
+    <title>NAgency CRM v5.2 — Hệ thống quản lý khách hàng & hồ sơ bảo hiểm (Online Supabase)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -544,6 +544,7 @@
         let _customerFilterPurpose = "ALL";
         let _customerFilterCaseStatus = "ALL";
         let _customerFilterCareProgress = "ALL";
+        let _customerFilterSaleId = "ALL";
         let _customerQuickFilter = "all";
         let _customerCompactView = false;
         let _editingCustomerId = null;
@@ -1372,13 +1373,42 @@
         }
 
         // ================= MULTI-POLICY PER CUSTOMER & ADMIN TASK LOCK =================
+        const CUSTOMER_PURPOSE_OPTIONS = [
+            { value: "Chăm sóc / Remarketing", label: "Chăm sóc / Remarketing" },
+            { value: "Tư vấn quyền lợi", label: "Tư vấn quyền lợi" },
+            { value: "Báo giá / So sánh gói", label: "Báo giá / So sánh gói" },
+            { value: "Tái tục / Gia hạn", label: "Tái tục / Gia hạn" },
+            { value: "Giới thiệu / Gia đình", label: "Giới thiệu / Gia đình" }
+        ];
+        function getCustInsurancePolicies(c) {
+            const meta = loadCustMetaMap()[String(c?.id)] || {};
+            if (Array.isArray(meta.policies) && meta.policies.length) return meta.policies;
+            return [];
+        }
+        function hasInsurancePolicy(c) {
+            return getCustInsurancePolicies(c).length > 0;
+        }
+        function hasRelatedTaskForAdmin(c) {
+            const email = String(c?.email || "").trim().toLowerCase();
+            return tasks.some((t) => {
+                if (t.customer_id && String(t.customer_id) === String(c.id)) return true;
+                if (email && String(t.customer_email || "").trim().toLowerCase() === email) return true;
+                return false;
+            });
+        }
+        function canAdminViewCustomer(c) {
+            if (!isAdminAccount()) return true;
+            if (c.owner_id === meProfile?.id) return true;
+            return hasInsurancePolicy(c) || hasRelatedTaskForAdmin(c);
+        }
+        function getVisibleCustomersForRole() {
+            if (isAdminAccount()) return customers.filter(canAdminViewCustomer);
+            return customers;
+        }
         function getCustPolicies(c) {
             const meta = loadCustMetaMap()[String(c?.id)] || {};
             if (Array.isArray(meta.policies) && meta.policies.length) return meta.policies;
-            const lob = getCustLob(c);
-            const pkg = getCustPackageValue(c);
-            const st = getCustStatusValue(c);
-            return [{ id: `pol_${c?.id}_0`, lob, package_value_usd: pkg, status: st, purpose: c?.purpose || "" }];
+            return [];
         }
         function getAdminProfileId() {
             const adm = profiles.find((p) => p.role === "admin");
@@ -1486,18 +1516,12 @@
             }
             const purpSel = document.getElementById("qcPurpose");
             if (purpSel) {
-                const purposeOpts = [
-                    { value: "healthcare", label: "Healthcare" },
-                    { value: "property_auto", label: "Nhà & Xe" },
-                    { value: "life", label: "Life Insurance" }
-                ];
-                purpSel.innerHTML = purposeOpts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
-                if (selectedPurpose) {
-                    const low = String(selectedPurpose).toLowerCase();
-                    if (low.includes("life")) purpSel.value = "life";
-                    else if (low.includes("nhà") || low.includes("property")) purpSel.value = "property_auto";
-                    else purpSel.value = "healthcare";
+                const opts = [...CUSTOMER_PURPOSE_OPTIONS];
+                if (selectedPurpose && !opts.some((o) => o.value === selectedPurpose)) {
+                    opts.unshift({ value: selectedPurpose, label: selectedPurpose });
                 }
+                purpSel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+                purpSel.value = selectedPurpose || opts[0].value;
             }
             const ownerEl = document.getElementById("qcOwnerDisplay");
             if (ownerEl) ownerEl.value = meProfile?.full_name || meProfile?.email || "";
@@ -1507,7 +1531,7 @@
             document.getElementById("quickCustomerBox")?.classList.remove("hidden");
             document.getElementById("qcFormTitle").textContent = "Thêm khách hàng mới";
             ["qcName", "qcPhone", "qcEmail", "qcState", "qcDob", "qcSsn4", "qcAddress", "qcNote"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
-            populateQcDropdowns(CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", "healthcare");
+            populateQcDropdowns(CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", CUSTOMER_PURPOSE_OPTIONS[0].value);
             document.getElementById("qcName")?.focus();
         }
         function openEditCustomerForm(id) {
@@ -1525,7 +1549,7 @@
             document.getElementById("qcSsn4").value = c.ssn_last4 || "";
             document.getElementById("qcAddress").value = c.address || "";
             document.getElementById("qcNote").value = c.note || "";
-            populateQcDropdowns(c.care_progress || CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", c.purpose || getCustLob(c));
+            populateQcDropdowns(c.care_progress || CARE_PROGRESS_OPTIONS[0]?.value || "quan_tam", c.purpose || CUSTOMER_PURPOSE_OPTIONS[0].value);
             document.getElementById("qcName")?.focus();
         }
         function closeQuickCustomerForm() { _editingCustomerId = null; _formRelatedCustomerIds = []; document.getElementById("quickCustomerBox")?.classList.add("hidden"); }
@@ -1582,12 +1606,11 @@
             return res;
         }
         async function saveQuickCustomer() {
-            const lob = document.getElementById("qcPurpose")?.value || "healthcare";
-            const pkgVal = 0;
-            const lobDefaultLabel = lob === "life" ? "Life Insurance" : (lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+            const purposeVal = (document.getElementById("qcPurpose")?.value || CUSTOMER_PURPOSE_OPTIONS[0].value).trim();
             const careVal = document.getElementById("qcCareProgress")?.value || "quan_tam";
-            const statusVal = "apply";
             const ownerId = meProfile?.id;
+            const existingCust = _editingCustomerId ? customers.find((c) => c.id === _editingCustomerId) : null;
+            const statusVal = existingCust?.approval_status || "care_only";
             const payload = {
                 name: (document.getElementById("qcName")?.value || "").trim(),
                 cell_phone: (document.getElementById("qcPhone")?.value || "").trim(),
@@ -1596,9 +1619,9 @@
                 dob: (document.getElementById("qcDob")?.value || "").trim(),
                 ssn_last4: (document.getElementById("qcSsn4")?.value || "").replace(/\D/g, "").slice(-4),
                 address: (document.getElementById("qcAddress")?.value || "").trim(),
-                purpose: lobDefaultLabel,
+                purpose: purposeVal,
                 care_progress: careVal,
-                priority: "normal",
+                priority: existingCust?.priority || "normal",
                 approval_status: statusVal,
                 note: (document.getElementById("qcNote")?.value || "").trim(),
                 related_customer_ids: [..._formRelatedCustomerIds],
@@ -1609,22 +1632,18 @@
                 const { data, error } = await saveCustomerWithFallback((p) => sb.from("customers").update(p).eq("id", _editingCustomerId).select().single(), payload);
                 if (error) { showToast("Lỗi cập nhật: " + error.message); return; }
                 const idx = customers.findIndex((c) => c.id === _editingCustomerId);
-                if (idx !== -1) customers[idx] = { ...data, line_of_business: lob, package_value_usd: pkgVal };
-                saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal, care_progress: careVal });
-                syncCustomerToCases(data, lob, pkgVal, statusVal);
-                await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
+                if (idx !== -1) customers[idx] = { ...customers[idx], ...data };
+                saveCustMeta(data.id, { care_progress: careVal });
                 closeQuickCustomerForm(); render();
-                showToast(`Đã cập nhật ${data.name} & đồng bộ task duyệt hồ sơ.`);
+                showToast(`Đã cập nhật thông tin chăm sóc cho ${data.name}.`);
                 return;
             }
             const { data, error } = await saveCustomerWithFallback((p) => sb.from("customers").insert(p).select().single(), { ...payload, owner_id: ownerId });
             if (error) { showToast("Lỗi thêm khách: " + error.message); return; }
-            customers.unshift({ ...data, line_of_business: lob, package_value_usd: pkgVal });
-            saveCustMeta(data.id, { line_of_business: lob, package_value_usd: pkgVal, approval_status: statusVal, care_progress: careVal });
-            syncCustomerToCases(data, lob, pkgVal, statusVal);
-            await autoCreateApprovalTaskForAdmin(data, statusVal, payload.note);
+            customers.unshift(data);
+            saveCustMeta(data.id, { care_progress: careVal, policies: [] });
             closeQuickCustomerForm(); render();
-            showToast(`Đã thêm ${data.name}, gán phụ trách & tạo task duyệt cho Admin.`);
+            showToast(`Đã lưu ${data.name} vào danh sách chăm sóc (chưa tạo hồ sơ bảo hiểm & chưa đẩy task cho Admin).`);
         }
         async function toggleCustomerPriority(id) {
             const c = customers.find((item) => item.id === id);
@@ -2972,15 +2991,29 @@
             if (activeRoute === "cases") { renderCasesPage(area); return; }
             if (activeRoute === "customers") {
                 document.getElementById("headerPageTitle").textContent = "Danh sách khách hàng";
-                const statesList = Array.from(new Set(customers.map((c) => (c.state || "").trim().toUpperCase()).filter(Boolean))).sort();
-                const purposesList = Array.from(new Set(customers.map((c) => (c.purpose || "").trim()).filter(Boolean))).sort();
+                const roleVisibleCustomers = getVisibleCustomersForRole();
+                const statesList = Array.from(new Set(roleVisibleCustomers.map((c) => (c.state || "").trim().toUpperCase()).filter(Boolean))).sort();
+                const purposesList = Array.from(new Set([
+                    ...CUSTOMER_PURPOSE_OPTIONS.map((o) => o.value),
+                    ...roleVisibleCustomers.map((c) => (c.purpose || "").trim()).filter(Boolean)
+                ])).sort();
+                const saleOptions = profiles.filter((p) => p.role !== "admin" || p.id === meProfile?.id);
                 const q = _customerSearchQuery.trim().toLowerCase();
                 const qDigits = q.replace(/[^\d]/g, "");
-                const filtered = customers.filter((c) => {
+                const filtered = roleVisibleCustomers.filter((c) => {
+                    if (isAdminAccount() && _customerFilterSaleId !== "ALL" && String(c.owner_id || "") !== String(_customerFilterSaleId)) return false;
                     if (_customerFilterState !== "ALL" && (c.state || "").trim().toUpperCase() !== _customerFilterState) return false;
+                    if (_customerFilterPurpose !== "ALL") {
+                        const isLob = ["healthcare", "property_auto", "life"].includes(_customerFilterPurpose);
+                        const pols = getCustPolicies(c);
+                        if (isLob && !pols.some((p) => p.lob === _customerFilterPurpose)) return false;
+                        if (!isLob && String(c.purpose || "").trim() !== _customerFilterPurpose) return false;
+                    }
                     const pols = getCustPolicies(c);
-                    if (_customerFilterPurpose !== "ALL" && !pols.some((p) => p.lob === _customerFilterPurpose)) return false;
-                    if (_customerFilterCaseStatus !== "ALL" && !pols.some((p) => String(p.status || "").toLowerCase() === _customerFilterCaseStatus.toLowerCase())) return false;
+                    if (_customerFilterCaseStatus !== "ALL") {
+                        if (_customerFilterCaseStatus === "none") { if (pols.length > 0) return false; }
+                        else if (!pols.some((p) => String(p.status || "").toLowerCase() === _customerFilterCaseStatus.toLowerCase())) return false;
+                    }
                     if (_customerFilterCareProgress !== "ALL" && getCustCareProgress(c) !== _customerFilterCareProgress) return false;
                     if (_customerQuickFilter === "today" && c.next_step_date !== today) return false;
                     if (_customerQuickFilter === "priority" && c.priority !== "high") return false;
@@ -2988,9 +3021,9 @@
                     const matchPhone = qDigits.length >= 3 && String(c.cell_phone || "").replace(/[^\d]/g, "").includes(qDigits);
                     return matchPhone || `${c.name} ${c.email} ${c.state} ${c.cell_phone} ${c.ssn_last4 || ""} ${c.address || ""} ${c.purpose} ${c.note || ""}`.toLowerCase().includes(q);
                 });
-                const approvedCount = customers.filter((c) => String(c.approval_status || "").includes("approved")).length;
-                const priorityCount = customers.filter((c) => c.priority === "high").length;
-                const todayCount = customers.filter((c) => c.next_step_date === today).length;
+                const approvedCount = roleVisibleCustomers.filter((c) => getCustPolicies(c).some((p) => ["approved", "issued"].includes(String(p.status || "").toLowerCase()))).length;
+                const priorityCount = roleVisibleCustomers.filter((c) => c.priority === "high").length;
+                const todayCount = roleVisibleCustomers.filter((c) => c.next_step_date === today).length;
                 area.innerHTML = `
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <div class="card p-4"><div class="text-xs text-[#5e6e65]">Tổng khách hàng</div><div class="text-xl font-extrabold text-[#143829]">${customers.length}</div></div>
@@ -3005,11 +3038,17 @@
                                 <option value="ALL" ${_customerFilterState==="ALL"?"selected":""}>Mọi tiểu bang</option>
                                 ${statesList.map((st) => `<option value="${escapeHtml(st)}" ${_customerFilterState===st?"selected":""}>${escapeHtml(st)}</option>`).join("")}
                             </select>
-                            <select class="field-select max-w-[155px]" onchange="_customerFilterPurpose=this.value;render();">
-                                <option value="ALL" ${_customerFilterPurpose==="ALL"?"selected":""}>Mọi mục đích</option>
-                                <option value="healthcare" ${_customerFilterPurpose==="healthcare"?"selected":""}>Healthcare</option>
-                                <option value="property_auto" ${_customerFilterPurpose==="property_auto"?"selected":""}>Nhà &amp; Xe</option>
-                                <option value="life" ${_customerFilterPurpose==="life"?"selected":""}>Life Insurance</option>
+                            ${isAdminAccount() ? `
+                            <select class="field-select max-w-[175px]" onchange="_customerFilterSaleId=this.value;render();">
+                                <option value="ALL" ${_customerFilterSaleId==="ALL"?"selected":""}>Mọi Sale phụ trách</option>
+                                ${saleOptions.map((s) => `<option value="${escapeHtml(String(s.id))}" ${_customerFilterSaleId===String(s.id)?"selected":""}>${escapeHtml(s.full_name || s.email)}</option>`).join("")}
+                            </select>` : ""}
+                            <select class="field-select max-w-[175px]" onchange="_customerFilterPurpose=this.value;render();">
+                                <option value="ALL" ${_customerFilterPurpose==="ALL"?"selected":""}>Mọi mục đích / gói</option>
+                                ${purposesList.map((p) => `<option value="${escapeHtml(p)}" ${_customerFilterPurpose===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+                                <option value="healthcare" ${_customerFilterPurpose==="healthcare"?"selected":""}>Gói: Healthcare</option>
+                                <option value="property_auto" ${_customerFilterPurpose==="property_auto"?"selected":""}>Gói: Nhà &amp; Xe</option>
+                                <option value="life" ${_customerFilterPurpose==="life"?"selected":""}>Gói: Life Insurance</option>
                             </select>
                             <select class="field-select max-w-[175px]" onchange="_customerFilterCaseStatus=this.value;render();">
                                 <option value="ALL" ${_customerFilterCaseStatus==="ALL"?"selected":""}>Mọi trạng thái hồ sơ</option>
@@ -3114,10 +3153,12 @@
                                         <td class="py-3 px-3">
                                             ${(() => {
                                                 const pols = getCustPolicies(c);
-                                                return `<div class="space-y-1.5">` + pols.map((p) => {
+                                                const purposeBadge = `<div class="text-[10.5px] font-semibold text-[#334155] mb-1">Mục đích: <span class="text-[#143829] font-bold">${escapeHtml(c.purpose || "Chăm sóc")}</span></div>`;
+                                                const ownerBadge = isAdminAccount() ? `<div class="text-[10px] text-[#5e6e65] mb-1">Sale: ${escapeHtml(getProfileNameById(c.owner_id))}</div>` : "";
+                                                const polHtml = pols.length ? pols.map((p) => {
                                                     const stList = CUST_LOB_STATUSES[p.lob] || CUST_LOB_STATUSES.healthcare;
-                                                    const lobLabel = p.lob === "life" ? "Life" : (p.lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
-                                                    return `<div class="rounded-lg border border-[#e6e2d8] bg-[#faf9f5] p-1.5">
+                                                    const lobLabel = p.lob === "life" ? "Life Insurance" : (p.lob === "property_auto" ? "Nhà & Xe" : "Healthcare");
+                                                    return `<div class="rounded-lg border border-[#e6e2d8] bg-[#faf9f5] p-1.5 mb-1">
                                                         <div class="flex items-center justify-between gap-1">
                                                             <span class="font-bold text-[#143829] text-[10.5px]">${lobLabel}</span>
                                                             <span class="font-bold text-emerald-700 text-[10.5px]">${Number(p.package_value_usd || 0) > 0 ? fmtUsd(p.package_value_usd) : "Chưa có giá"}</span>
@@ -3126,8 +3167,9 @@
                                                             ? `<select class="field-select py-0.5 px-1 text-[10px] mt-1" onchange="adminUpdatePolicyStatus('${c.id}','${p.id}', this.value)">${stList.map((s) => `<option value="${s.value}" ${s.value === p.status ? "selected" : ""}>${s.label}</option>`).join("")}</select>`
                                                             : `<span class="badge bg-emerald-50 text-emerald-800 border border-emerald-200 mt-1 text-[9.5px]">${escapeHtml((stList.find((x)=>x.value===p.status)||stList[0]).label)}</span>`}
                                                     </div>`;
-                                                }).join("") + `
-                                                <button type="button" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer" onclick="openAddPolicyResultModal('${c.id}')">+ Thêm hồ sơ gói khác</button>
+                                                }).join("") : `<div class="text-[10px] text-[#64748b] italic mb-1">Chưa tạo hồ sơ bảo hiểm</div>`;
+                                                return `<div>${purposeBadge}${ownerBadge}${polHtml}
+                                                    <button type="button" class="text-[10px] font-bold text-[#0284c7] hover:underline cursor-pointer" onclick="openAddPolicyResultModal('${c.id}')">${pols.length ? "+ Thêm hồ sơ gói khác" : "+ Tạo hồ sơ bảo hiểm (đẩy Admin)"}</button>
                                                 </div>`;
                                             })()}
                                         </td>
