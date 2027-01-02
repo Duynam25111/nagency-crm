@@ -1418,14 +1418,53 @@
             showToast(`Đã chọn tệp: ${file.name}`);
         }
         function clearChatAttachment(source = "dock") { _chatPendingFile[source] = null; renderChatDock(); if (activeRoute === "chat") render(); }
-        async function uploadChatAttachment(file) {
-            if (!file) return null;
-            const path = `${meProfile.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-            const { error } = await sb.storage.from("chat-attachments").upload(path, file, { upsert: false });
-            if (error) { showToast("Lỗi upload Storage: " + error.message); return null; }
-            const { data } = await sb.storage.from("chat-attachments").createSignedUrl(path, 60 * 60 * 24 * 7);
-            return { name: file.name, path, url: data?.signedUrl || "", isImage: file.type.startsWith("image/") };
-        }
+        aasync function uploadChatAttachment(file) {
+  if (!file || !meProfile?.id) return null;
+
+  const dotIdx = file.name.lastIndexOf(".");
+  const rawBase = dotIdx > 0 ? file.name.slice(0, dotIdx) : file.name;
+  const rawExt = dotIdx > 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+
+  const safeBase = rawBase
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 60) || "file";
+  const safeExt = rawExt.replace(/[^a-z0-9.]/g, "").slice(0, 10);
+
+  const path = `${meProfile.id}/${Date.now()}_${safeBase}${safeExt}`;
+  const contentType = file.type || "application/octet-stream";
+
+  const { error } = await sb.storage
+    .from("chat-attachments")
+    .upload(path, file, {
+      contentType,
+      cacheControl: "3600",
+      upsert: false,
+    });
+
+  if (error) {
+    console.error("Storage upload error:", error);
+    showToast("Lỗi upload Storage: " + error.message);
+    return null;
+  }
+
+  const { data, error: signErr } = await sb.storage
+    .from("chat-attachments")
+    .createSignedUrl(path, 60 * 60 * 24 * 7);
+
+  if (signErr) {
+    console.error("Signed URL error:", signErr);
+  }
+
+  return {
+    name: file.name,
+    path,
+    url: data?.signedUrl || "",
+    isImage: contentType.startsWith("image/"),
+  };
+}
         function renderChatBubble(m, isCompact = false) {
             const mine = m.sender_id === meProfile?.id;
             const senderName = getProfileNameById(m.sender_id);
